@@ -1,0 +1,13 @@
+# Python virtual environment & caches (.venv contains >100MB cv2.pyd which exceeds GitHub limit)
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Local secrets (use .env.example as template)
+.env
+models_cv/.local_auth_secret.key
+
+# Temporary runtime captures (stranger snapshots)
+storage/

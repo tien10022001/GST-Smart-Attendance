@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kiosk Chấm Công AI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes scanBeam {
+      0% { transform: translateY(-10%); opacity: 0; }
+      15% { opacity: 0.85; }
+      85% { opacity: 0.85; }
+      100% { transform: translateY(105%); opacity: 0; }
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.94); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes fadeSlide {
+      0% { opacity: 0; transform: translateY(8px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    .scan-beam {
+      animation: scanBeam 2.6s ease-in-out infinite;
+      background: linear-gradient(180deg, rgba(249,115,22,0) 0%, rgba(249,115,22,0.35) 50%, rgba(249,115,22,0.85) 100%);
+    }
+    .anim-pop { animation: popIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .anim-fade { animation: fadeSlide 0.25s ease-out forwards; }
+  </style>
+</head>
+<body class="bg-[#FFF8F3] text-slate-800 min-h-screen flex flex-col selection:bg-orange-200">
+  <!-- HEADER CAM TRẮNG KIỂU KIOSK HIỆN ĐẠI -->
+  <header class="bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-md">
+    <div class="max-w-5xl mx-auto px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-white/20 backdrop-blur flex items-center justify-center font-bold text-lg">
+          AI
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight">KIOSK CHẤM CÔNG THÔNG MINH</h1>
+          <p class="text-xs text-orange-100">Nhận diện không chạm · Tự động đối chiếu khung ca</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-sm">
+        <div class="bg-black/15 p-1 rounded-xl flex gap-1">
+          <button id="mode-scan-btn" onclick="switchMode('scan')"
+            class="px-3.5 py-1.5 rounded-lg bg-white text-orange-600 font-semibold text-xs sm:text-sm shadow-sm transition-all duration-200">
+            Chấm công
+          </button>
+          <button id="mode-reg-btn" onclick="switchMode('register')"
+            class="px-3.5 py-1.5 rounded-lg text-white/90 hover:text-white font-medium text-xs sm:text-sm transition-all duration-200">
+            Đăng ký Mặt &amp; Zalo
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- NỘI DUNG CHÍNH: PHẲNG, KHÔNG LỒNG CỬA SỔ TRONG CỬA SỔ -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-5 py-6 flex flex-col justify-center">
+    <!-- CHẾ ĐỘ 1: CHẤM CÔNG TỰ ĐỘNG — 1 KHUNG CAMERA DUY NHẤT NHƯ THIẾT BỊ THỰC TẾ -->
+    <section id="view-scan" class="anim-fade w-full max-w-4xl mx-auto">
+      <div class="relative bg-slate-900 rounded-3xl overflow-hidden shadow-2xl shadow-orange-900/15 ring-4 ring-white aspect-video">
+        <video id="kiosk-video" autoplay playsinline muted class="w-full h-full object-cover scale-x-[-1]"></video>
+        <canvas id="kiosk-overlay" class="absolute inset-0 w-full h-full pointer-events-none scale-x-[-1]"></canvas>
+        <!-- Tia quét laser cam dịu -->
+        <div id="scan-beam" class="scan-beam absolute inset-x-0 top-0 h-14 pointer-events-none"></div>
+
+        <!-- Thanh góc trên gọn nhẹ -->
+        <div class="absolute top-4 left-4 right-4 flex justify-between items-center pointer-events-none">
+          <div class="flex items-center gap-2 pointer-events-auto">
+            <button id="toggle-auto" onclick="toggleAutoScan()"
+              class="px-3 py-1.5 rounded-full text-xs font-semibold bg-white/90 text-orange-600 shadow backdrop-blur transition hover:bg-white">
+              ● Tự động
+            </button>
+            <button id="btn-manual-scan" onclick="scanOnce(true)"
+              class="px-3 py-1.5 rounded-full text-xs font-semibold bg-orange-500/90 hover:bg-orange-500 text-white shadow backdrop-blur transition">
+              Quét ngay
+            </button>
+          </div>
+          <div id="kiosk-clock" class="px-3.5 py-1.5 rounded-full text-xs font-mono font-semibold bg-slate-900/65 text-white backdrop-blur"></div>
+        </div>
+
+        <!-- Thông báo tích xanh / cảnh báo nổi trực tiếp bên trong khung camera -->
+        <div class="absolute bottom-5 inset-x-4 flex justify-center pointer-events-none">
+          <div id="kiosk-status"
+            class="px-5 py-2.5 rounded-full bg-slate-900/60 text-white/90 text-sm font-medium backdrop-blur-md shadow-lg transition-all duration-300">
+            Đang bật camera...
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHẾ ĐỘ 2: ĐĂNG KÝ MẶT & ZALO (CHIA BƯỚC PHẲNG, ẨN CAMERA KHI CHƯA CẦN) -->
+    <section id="view-register" class="hidden anim-fade w-full">
+      <!-- 2A. Màn hình Đăng nhập / Đăng ký mới (Không hiện camera) -->
+      <div id="reg-auth-stage" class="max-w-md mx-auto bg-white rounded-3xl p-7 shadow-xl shadow-orange-900/5 ring-1 ring-orange-100 space-y-5">
+        <div class="text-center space-y-1">
+          <span class="inline-block px-3 py-1 rounded-full bg-orange-100 text-orange-600 text-xs font-semibold">Định danh nhân viên</span>
+          <h2 id="auth-title" class="text-xl font-bold text-slate-900">Đăng nhập tài khoản</h2>
+          <p id="auth-sub" class="text-xs text-slate-500">Xác nhận danh tính trước khi đăng ký khuôn mặt &amp; Zalo</p>
+        </div>
+
+        <!-- Form Đăng nhập -->
+        <form id="reg-login-box" onsubmit="event.preventDefault(); kioskEmpLogin();" class="space-y-3.5 text-sm">
+          <input id="reg-code" autocomplete="username"
+            class="w-full bg-orange-50/50 border border-orange-200 focus:border-orange-500 focus:bg-white rounded-xl px-4 py-2.5 outline-none transition"
+            placeholder="Mã nhân viên (VD: NV01)..." required />
+          <input id="reg-pass" type="password" autocomplete="current-password"
+            class="w-full bg-orange-50/50 border border-orange-200 focus:border-orange-500 focus:bg-white rounded-xl px-4 py-2.5 outline-none transition"
+            placeholder="Mật khẩu..." required />
+          <button id="btn-kiosk-login" type="submit"
+            class="w-full py-3 bg-orange-500 hover:bg-orange-600 active:scale-[0.99] text-white rounded-xl font-semibold shadow-md shadow-orange-500/20 transition-all">
+            Tiếp tục
+          </button>
+          <div class="text-center pt-1">
+            <button type="button" onclick="toggleNewAccountForm(true)" class="text-xs font-medium text-orange-600 hover:underline">
+              Nhân viên mới? Đăng ký hồ sơ tại đây
+            </button>
+          </div>
+        </form>
+
+        <!-- Form Đăng ký mới -->
+        <form id="reg-signup-box" onsubmit="event.preventDefault(); kioskEmpSignup();" class="hidden space-y-3 text-sm">
+          <div>
+            <label class="text-xs font-medium text-slate-600">Mã nhân viên <span class="text-rose-500">*</span></label>
+            <input id="su-code" pattern="[A-Za-z0-9_-]{2,32}" title="Viết liền không dấu, VD: NV03"
+              class="mt-1 w-full bg-orange-50/50 border border-orange-200 focus:border-orange-500 focus:bg-white rounded-xl px-4 py-2.5 outline-none transition uppercase"
+              placeholder="VD: NV03 (viết liền không dấu)" required />
+          </div>
+          <div>
+            <label class="text-xs font-medium text-slate-600">Họ và tên <span class="text-rose-500">*</span></label>
+            <input id="su-name" minlength="2"
+              class="mt-1 w-full bg-orange-50/50 border border-orange-200 focus:border-orange-500 focus:bg-white rounded-xl px-4 py-2.5 outline-none transition"
+              placeholder="VD: Nguyễn Văn A" required />
+          </div>
+          <div>
+            <label class="text-xs font-medium text-slate-600">Phòng ban <span class="text-rose-500">*</span></label>
+            <select id="su-dept"
+              class="mt-1 w-full bg-orange-50/50 border border-orange-200 focus:border-orange-500 focus:bg-white rounded-xl px-4 py-2.5 outline-none transition" required>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-medium text-slate-600">Mật khẩu <span class="text-rose-500">*</span></label>
+            <input id="su-pass" type="password" minlength="4"
+              class="mt-1 w-full bg-orange-50/50 border border-orange-200 focus:border-orange-500 focus:bg-white rounded-xl px-4 py-2.5 outline-none transition"
+              placeholder="Tối thiểu 4 ký tự..." required />
+          </div>
+          <button id="btn-kiosk-signup" type="submit"
+            class="w-full py-3 bg-orange-500 hover:bg-orange-600 active:scale-[0.99] text-white rounded-xl font-semibold shadow-md shadow-orange-500/20 transition-all">
+            Tạo hồ sơ &amp; Tiếp tục
+          </button>
+          <div class="text-center pt-1">
+            <button type="button" onclick="toggleNewAccountForm(false)" class="text-xs text-slate-500 hover:underline">
+              Đã có tài khoản? Quay lại Đăng nhập
+            </button>
+          </div>
+        </form>
+
+        <div id="auth-msg" class="text-xs text-center text-rose-600 font-medium min-h-[16px]"></div>
+      </div>
+
+      <!-- 2B. Wizard 3 Bước (Không lồng card, chuyển cảnh mượt mà) -->
+      <div id="reg-wizard-stage" class="hidden max-w-4xl mx-auto bg-white rounded-3xl p-6 sm:p-8 shadow-xl shadow-orange-900/5 ring-1 ring-orange-100 space-y-6">
+        <!-- Thanh tiến trình 3 bước -->
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-orange-100 pb-4">
+          <div>
+            <span class="text-xs text-slate-400">Nhân viên đang thao tác</span>
+            <div id="reg-emp-label" class="font-bold text-slate-900"></div>
+          </div>
+          <div class="flex items-center gap-2 text-xs font-semibold">
+            <span id="kiosk-idle-badge" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 font-mono"></span>
+            <span id="pill-s1" class="px-3 py-1 rounded-full bg-orange-500 text-white transition-all">1. Đồng ý</span>
+            <span class="text-orange-200">→</span>
+            <span id="pill-s2" class="px-3 py-1 rounded-full bg-orange-50 text-slate-400 transition-all">2. Quét mặt</span>
+            <span class="text-orange-200">→</span>
+            <span id="pill-s3" class="px-3 py-1 rounded-full bg-orange-50 text-slate-400 transition-all">3. Mã Zalo</span>
+          </div>
+        </div>
+
+        <!-- Bước 1: Văn bản đồng ý -->
+        <div id="wiz-step-1" class="anim-fade max-w-xl mx-auto py-4 space-y-5">
+          <div class="space-y-2">
+            <h3 class="text-lg font-bold text-slate-900">Đồng ý thu thập dữ liệu sinh trắc học</h3>
+            <p class="text-sm text-slate-600 leading-relaxed bg-orange-50/70 p-4 rounded-2xl border border-orange-100">
+              Khuôn mặt của bạn được mã hóa thành vector đặc trưng để chấm công và tính lương. Hệ thống <b>không lưu ảnh gốc</b> và sẽ xóa vector khi bạn nghỉ việc.
+            </p>
+          </div>
+          <label class="flex items-center gap-3 text-sm text-slate-700 cursor-pointer select-none">
+            <input id="reg-consent" type="checkbox" class="w-4 h-4 accent-orange-500 rounded" />
+            <span>Tôi đã đọc và đồng ý thu thập dữ liệu khuôn mặt.</span>
+          </label>
+          <div class="flex gap-3 pt-2">
+            <button onclick="kioskFinishReg()" class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-medium transition">Hủy</button>
+            <button id="btn-step1-next" onclick="goStep2()" class="flex-1 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold shadow-md shadow-orange-500/20 transition">
+              Đồng ý &amp; Mở Camera
+            </button>
+          </div>
+        </div>
+
+        <!-- Bước 2: Chụp khuôn mặt (Chỉ hiện camera ở bước này) -->
+        <div id="wiz-step-2" class="hidden anim-fade grid md:grid-cols-12 gap-6 items-center">
+          <div class="md:col-span-7 relative bg-slate-900 rounded-2xl overflow-hidden aspect-video ring-1 ring-orange-200">
+            <video id="reg-video" autoplay playsinline muted class="w-full h-full object-cover scale-x-[-1]"></video>
+            <canvas id="reg-overlay" class="absolute inset-0 w-full h-full pointer-events-none scale-x-[-1]"></canvas>
+          </div>
+          <div class="md:col-span-5 space-y-4">
+            <h3 class="text-lg font-bold text-slate-900">Chụp khuôn mặt đăng ký</h3>
+            <p class="text-sm text-slate-600">Nhìn thẳng vào camera, đủ sáng và chỉ có một mình bạn trong khung hình.</p>
+            <button id="btn-capture-face" onclick="kioskRegisterFace()"
+              class="w-full py-3 rounded-xl bg-orange-500 hover:bg-orange-600 active:scale-[0.99] text-white font-semibold text-sm shadow-md shadow-orange-500/20 transition">
+              Chụp &amp; Lưu khuôn mặt
+            </button>
+            <button onclick="goStep3()" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-medium transition">
+              Đã có mặt? Bỏ qua sang Bước 3
+            </button>
+          </div>
+        </div>
+
+        <!-- Bước 3: QR Code & Mã ngắn 6 số liên kết Zalo -->
+        <div id="wiz-step-3" class="hidden anim-fade max-w-xl mx-auto py-3 space-y-5">
+          <div class="text-center space-y-1">
+            <h3 class="text-lg font-bold text-slate-900">Liên kết tài khoản Zalo</h3>
+            <p class="text-xs sm:text-sm text-slate-500">
+              Quét mã QR bằng điện thoại hoặc gõ lệnh bên dưới gửi cho <b id="reg-bot-name">@Bot</b> trong nhóm Zalo
+            </p>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-center justify-center gap-6 p-5 rounded-2xl bg-orange-50/70 border border-orange-100">
+            <div class="bg-white p-3 rounded-2xl shadow-sm ring-1 ring-orange-100 shrink-0">
+              <img id="reg-zalo-qr" alt="QR liên kết Zalo" class="w-40 h-40 object-contain" />
+            </div>
+            <div class="text-center sm:text-left space-y-2.5">
+              <div class="text-xs uppercase tracking-wider text-orange-600 font-semibold">Mã xác thực 1 lần</div>
+              <div id="reg-zalo-code" class="text-2xl sm:text-3xl font-mono font-bold tracking-wider text-slate-900">---</div>
+              <button onclick="kioskIssueZalo()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-orange-100 text-orange-600 text-xs font-semibold border border-orange-200 transition">
+                ↻ Tạo mã mới
+              </button>
+            </div>
+          </div>
+
+          <button onclick="kioskFinishReg()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-md transition">
+            Hoàn tất &amp; Quay lại Chấm công
+          </button>
+        </div>
+
+        <div id="reg-msg" class="text-xs text-center font-medium text-orange-600 min-h-[16px]"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let mode = 'scan';
+    let autoScan = true;
+    let scanning = false;
+    let regToken = '';
+    let sharedStream = null;
+    let cooldownUntil = 0;
+    let activeDeviceCode = '';
+    let kioskIdleLimitSec = 60;
+    let kioskLastActivity = Date.now();
+
+    function touchKioskActivity() {
+      kioskLastActivity = Date.now();
+    }
+
+    ['pointerdown', 'keydown', 'mousemove', 'touchstart', 'input'].forEach(evt => {
+      window.addEventListener(evt, touchKioskActivity, { passive: true });
+    });
+
+    setInterval(() => {
+      const el = document.getElementById('kiosk-clock');
+      if (el) el.textContent = new Date().toLocaleTimeString('vi-VN');
+
+      if (regToken) {
+        const elapsed = Math.floor((Date.now() - kioskLastActivity) / 1000);
+        const remain = Math.max(0, kioskIdleLimitSec - elapsed);
+        const badge = document.getElementById('kiosk-idle-badge');
+        if (badge) badge.textContent = `Tự thoát: ${remain}s`;
+        if (remain <= 0) {
+          kioskFinishReg();
+          setIdleStatus('Phiên đăng ký tự động đăng xuất do không có thao tác');
+          setTimeout(() => { if (mode === 'scan' && !scanning) setIdleStatus(); }, 3000);
+        }
+      }
+    }, 1000);
+
+    async function ensureWebcamStream() {
+      if (sharedStream && sharedStream.active) return sharedStream;
+      sharedStream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+      document.getElementById('kiosk-video').srcObject = sharedStream;
+      document.getElementById('reg-video').srcObject = sharedStream;
+      return sharedStream;
+    }
+
+    function switchMode(m) {
+      mode = m;
+      document.getElementById('view-scan').classList.toggle('hidden', m !== 'scan');
+      document.getElementById('view-register').classList.toggle('hidden', m !== 'register');
+
+      const scanBtn = document.getElementById('mode-scan-btn');
+      const regBtn = document.getElementById('mode-reg-btn');
+      if (m === 'scan') {
+        scanBtn.className = 'px-3.5 py-1.5 rounded-lg bg-white text-orange-600 font-semibold text-xs sm:text-sm shadow-sm transition-all duration-200';
+        regBtn.className = 'px-3.5 py-1.5 rounded-lg text-white/90 hover:text-white font-medium text-xs sm:text-sm transition-all duration-200';
+      } else {
+        regBtn.className = 'px-3.5 py-1.5 rounded-lg bg-white text-orange-600 font-semibold text-xs sm:text-sm shadow-sm transition-all duration-200';
+        scanBtn.className = 'px-3.5 py-1.5 rounded-lg text-white/90 hover:text-white font-medium text-xs sm:text-sm transition-all duration-200';
+      }
+      drawBox('kiosk-video', 'kiosk-overlay', null);
+      drawBox('reg-video', 'reg-overlay', null);
+    }
+
+    function toggleNewAccountForm(showSignup) {
+      document.getElementById('reg-login-box').classList.toggle('hidden', showSignup);
+      document.getElementById('reg-signup-box').classList.toggle('hidden', !showSignup);
+      document.getElementById('auth-title').textContent = showSignup ? 'Đăng ký nhân viên mới' : 'Đăng nhập tài khoản';
+      document.getElementById('auth-sub').textContent = showSignup
+        ? 'Tạo hồ sơ mới → Quét mặt & Zalo → Chờ HR duyệt'
+        : 'Xác nhận danh tính trước khi đăng ký khuôn mặt & Zalo';
+      document.getElementById('auth-msg').textContent = '';
+    }
+
+    function setIdleStatus(text = 'Mời nhìn vào camera') {
+      const box = document.getElementById('kiosk-status');
+      box.className = 'px-5 py-2 rounded-full bg-slate-900/55 text-white/90 text-xs sm:text-sm font-medium backdrop-blur-md shadow transition-all duration-300';
+      box.textContent = text;
+    }
+
+    async function initKiosk() {
+      try {
+        const [devRes, deptRes, cfgRes] = await Promise.all([
+          fetch('/api/v1/attendance/devices'),
+          fetch('/api/v1/auth/departments'),
+          fetch('/api/v1/auth/client-config'),
+        ]);
+        const devices = await devRes.json();
+        const depts = await deptRes.json();
+        if (cfgRes.ok) {
+          const cfg = await cfgRes.json();
+          if (cfg.kiosk_idle_timeout_seconds) kioskIdleLimitSec = cfg.kiosk_idle_timeout_seconds;
+        }
+
+        document.getElementById('su-dept').innerHTML = depts.map(d => `<option value="${d.id}">${d.name} (${d.code})</option>`).join('');
+
+        if (!devices.length) {
+          setIdleStatus('Chưa cấu hình thiết bị camera');
+          return;
+        }
+        const urlParam = new URLSearchParams(window.location.search).get('device');
+        const matchedDev = urlParam ? devices.find(d => d.device_code === urlParam) : null;
+        activeDeviceCode = (matchedDev || devices[0]).device_code;
+
+        await ensureWebcamStream();
+        setIdleStatus();
+        setInterval(() => {
+          if (mode === 'scan' && autoScan && !scanning && !document.hidden && Date.now() >= cooldownUntil) {
+            scanOnce(false);
+          }
+        }, 2200);
+      } catch (err) {
+        setIdleStatus('Không mở được camera: ' + err.message);
+      }
+    }
+
+    function toggleAutoScan() {
+      autoScan = !autoScan;
+      const btn = document.getElementById('toggle-auto');
+      const beam = document.getElementById('scan-beam');
+      btn.textContent = autoScan ? '● Tự động' : '❚❚ Tạm dừng';
+      btn.className = autoScan
+        ? 'px-3 py-1.5 rounded-full text-xs font-semibold bg-white/90 text-orange-600 shadow backdrop-blur transition hover:bg-white'
+        : 'px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-800/85 text-slate-200 shadow backdrop-blur transition';
+      beam.classList.toggle('hidden', !autoScan);
+    }
+
+    function grabFrameB64(video) {
+      const c = document.createElement('canvas');
+      c.width = video.videoWidth || 640;
+      c.height = video.videoHeight || 480;
+      c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.9);
+    }
+
+    function drawBox(videoId, canvasId, box, color = '#f97316') {
+      const video = document.getElementById(videoId);
+      const canvas = document.getElementById(canvasId);
+      if (!video || !canvas) return;
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!box || box.length !== 4) return;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 4;
+      const [x, y, w, h] = box;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 14);
+      ctx.stroke();
+    }
+
+    async function scanOnce(isManual) {
+      const video = document.getElementById('kiosk-video');
+      const dev = activeDeviceCode;
+      if (!video.srcObject || !video.videoWidth || !dev) return;
+      scanning = true;
+      const manualBtn = document.getElementById('btn-manual-scan');
+      if (isManual) manualBtn.disabled = true;
+
+      try {
+        const prevB64 = grabFrameB64(video);
+        await new Promise(r => setTimeout(r, 350));
+        const currB64 = grabFrameB64(video);
+        const res = await fetch('/api/v1/attendance/camera-frame', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ device_code: dev, image_b64: currB64, prev_image_b64: prevB64 })
+        });
+        const data = await res.json();
+        const statusBox = document.getElementById('kiosk-status');
+
+        if (!res.ok) {
+          drawBox('kiosk-video', 'kiosk-overlay', null);
+          if (isManual) {
+            statusBox.className = 'anim-pop px-5 py-2.5 rounded-full bg-orange-500/95 text-white text-sm font-semibold shadow-lg backdrop-blur-md';
+            statusBox.textContent = 'Không thấy khuôn mặt';
+          } else {
+            setIdleStatus();
+          }
+          return;
+        }
+
+        if (data.accepted) {
+          drawBox('kiosk-video', 'kiosk-overlay', data.face_box, '#10b981');
+          const firstTime = data.first_scan_today
+            ? new Date(data.first_scan_today).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+            : new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          statusBox.className = 'px-6 py-3 rounded-full bg-emerald-500/95 text-white text-sm sm:text-base font-bold shadow-xl shadow-emerald-900/30 backdrop-blur-md flex items-center gap-2.5';
+          statusBox.classList.remove('anim-pop');
+          void statusBox.offsetWidth;
+          statusBox.classList.add('anim-pop');
+          statusBox.innerHTML = `<span class="w-6 h-6 rounded-full bg-white text-emerald-600 flex items-center justify-center text-sm shrink-0">✓</span><span>Đã chấm công · ${data.employee_name} · ${firstTime}</span>`;
+          cooldownUntil = Date.now() + 3000;
+          setTimeout(() => { if (mode === 'scan' && !scanning) { drawBox('kiosk-video', 'kiosk-overlay', null); setIdleStatus(); } }, 2900);
+        } else {
+          drawBox('kiosk-video', 'kiosk-overlay', data.face_box, '#f97316');
+          statusBox.className = 'anim-pop px-5 py-2.5 rounded-full bg-rose-600/95 text-white text-sm font-semibold shadow-xl backdrop-blur-md flex items-center gap-2';
+          statusBox.innerHTML = `<span>!</span><span>${data.reason === 'spoof_suspected' ? 'Nghi ngờ ảnh giả' : 'Chưa nhận diện'}</span>`;
+          cooldownUntil = Date.now() + 2000;
+          setTimeout(() => { if (mode === 'scan' && !scanning) { drawBox('kiosk-video', 'kiosk-overlay', null); setIdleStatus(); } }, 1900);
+        }
+      } finally {
+        scanning = false;
+        if (isManual) manualBtn.disabled = false;
+      }
+    }
+
+    function updateStepPills(step) {
+      [1, 2, 3].forEach(i => {
+        const el = document.getElementById('pill-s' + i);
+        el.className = i === step
+          ? 'px-3 py-1 rounded-full bg-orange-500 text-white shadow-sm transition-all'
+          : (i < step ? 'px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 transition-all' : 'px-3 py-1 rounded-full bg-orange-50 text-slate-400 transition-all');
+      });
+    }
+
+    function enterWizard(data) {
+      regToken = data.access_token;
+      touchKioskActivity();
+      document.getElementById('reg-emp-label').textContent = `${data.employee.employee_code} — ${data.employee.full_name}`;
+      document.getElementById('reg-auth-stage').classList.add('hidden');
+      document.getElementById('reg-wizard-stage').classList.remove('hidden');
+      document.getElementById('wiz-step-1').classList.remove('hidden');
+      document.getElementById('wiz-step-2').classList.add('hidden');
+      document.getElementById('wiz-step-3').classList.add('hidden');
+      updateStepPills(1);
+      document.getElementById('reg-msg').textContent = '';
+    }
+
+    async function kioskEmpLogin() {
+      const msg = document.getElementById('auth-msg');
+      msg.textContent = '';
+      const res = await fetch('/api/v1/auth/login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          employee_code: document.getElementById('reg-code').value.trim(),
+          password: document.getElementById('reg-pass').value
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) { msg.textContent = data.detail || 'Sai mã nhân viên hoặc mật khẩu.'; return; }
+      enterWizard(data);
+    }
+
+    async function kioskEmpSignup() {
+      const msg = document.getElementById('auth-msg');
+      msg.textContent = '';
+      const res = await fetch('/api/v1/auth/register', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          employee_code: document.getElementById('su-code').value.trim(),
+          full_name: document.getElementById('su-name').value.trim(),
+          department_id: document.getElementById('su-dept').value,
+          password: document.getElementById('su-pass').value
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) { msg.textContent = data.detail || 'Đăng ký thất bại.'; return; }
+      enterWizard(data);
+    }
+
+    async function goStep2() {
+      const msg = document.getElementById('reg-msg');
+      if (!document.getElementById('reg-consent').checked) {
+        msg.textContent = 'Vui lòng tick đồng ý thu thập dữ liệu khuôn mặt.';
+        return;
+      }
+      const btn = document.getElementById('btn-step1-next');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/v1/onboarding/consent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + regToken },
+          body: JSON.stringify({ consent_version: 'v1.0', document_hash: 'kiosk-consent' })
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          msg.textContent = err.detail || 'Không lưu được văn bản đồng ý.';
+          return;
+        }
+        await ensureWebcamStream();
+        msg.textContent = '';
+        document.getElementById('wiz-step-1').classList.add('hidden');
+        document.getElementById('wiz-step-2').classList.remove('hidden');
+        updateStepPills(2);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function goStep3() {
+      document.getElementById('wiz-step-2').classList.add('hidden');
+      document.getElementById('wiz-step-3').classList.remove('hidden');
+      updateStepPills(3);
+      drawBox('reg-video', 'reg-overlay', null);
+      if (!document.getElementById('reg-zalo-qr').getAttribute('src') && regToken) {
+        kioskIssueZalo();
+      }
+    }
+
+    async function kioskRegisterFace() {
+      const msg = document.getElementById('reg-msg');
+      const video = document.getElementById('reg-video');
+      if (!video.videoWidth) { msg.textContent = 'Camera chưa sẵn sàng, đợi 1 giây rồi thử lại.'; return; }
+      const btn = document.getElementById('btn-capture-face');
+      btn.disabled = true;
+      btn.textContent = 'Đang mã hóa khuôn mặt...';
+      try {
+        const imgB64 = grabFrameB64(video);
+        const res = await fetch('/api/v1/onboarding/register-face-image', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + regToken },
+          body: JSON.stringify({ image_b64: imgB64 })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          drawBox('reg-video', 'reg-overlay', data.face_box, '#10b981');
+          msg.textContent = `✅ Đã lưu khuôn mặt (${data.vector_dim}D)! Đang chuyển sang Bước 3...`;
+          setTimeout(goStep3, 850);
+        } else {
+          msg.textContent = data.detail || 'Chụp mặt thất bại.';
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Chụp & Lưu khuôn mặt';
+      }
+    }
+
+    async function kioskIssueZalo() {
+      const res = await fetch('/api/v1/onboarding/zalo-token', {
+        method: 'POST', headers: { 'Authorization': 'Bearer ' + regToken }
+      });
+      const data = await res.json();
+      document.getElementById('reg-zalo-code').textContent = data.command;
+      document.getElementById('reg-zalo-qr').src = data.qr_data_uri;
+      document.getElementById('reg-bot-name').textContent = data.bot_name;
+      document.getElementById('reg-msg').textContent = 'Quét QR hoặc nhắn mã cho Bot, rồi chờ HR duyệt.';
+    }
+
+    function kioskFinishReg() {
+      regToken = '';
+      ['reg-code', 'reg-pass', 'su-code', 'su-name', 'su-pass'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      document.getElementById('reg-zalo-code').textContent = '---';
+      document.getElementById('reg-zalo-qr').removeAttribute('src');
+      document.getElementById('auth-msg').textContent = '';
+      document.getElementById('reg-msg').textContent = '';
+      document.getElementById('reg-consent').checked = false;
+      document.getElementById('reg-wizard-stage').classList.add('hidden');
+      document.getElementById('reg-auth-stage').classList.remove('hidden');
+      toggleNewAccountForm(false);
+      switchMode('scan');
+    }
+
+    initKiosk();
+  </script>
+</body>
+</html>
