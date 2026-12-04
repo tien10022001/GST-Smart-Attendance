@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import (
     JSON,
     BigInteger,
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -69,6 +70,7 @@ class ShiftReconciliation(Base):
     late_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     early_leave_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     explanation_due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    explanation_text: Mapped[str | None] = mapped_column(Text)
     reconciled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
@@ -91,6 +93,7 @@ class PeriodAdjustmentEntry(Base):
     )
     delta_work_units: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False)
     reason: Mapped[str] = mapped_column(Text, nullable=False)
+    settlement_required: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("employees.id"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 

@@ -1,10 +1,12 @@
 import base64
 import io
+import json
 import uuid
 from datetime import date
 
 import qrcode
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -13,8 +15,9 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.enums import UserRole, ZaloLinkStatus
 from app.core.security import get_current_employee, require_roles
-from app.models import Employee, FaceVector, ZaloLink
+from app.models import BiometricConsent, Employee, FaceVector, LeaveRequest, RawScanLog, ZaloLink
 from app.services import cv_service, onboarding_service
+from app.services.audit_service import write_audit_log
 
 router = APIRouter()
 
@@ -34,7 +37,8 @@ class FaceVectorRequest(BaseModel):
 
 class FaceImageRegisterRequest(BaseModel):
     employee_id: uuid.UUID | None = None
-    image_b64: str
+    image_b64: str | None = None
+    images_b64: list[str] | None = None
     model_version: str = "sface_2021dec"
 
 
@@ -79,17 +83,53 @@ def my_onboarding_status(current: Employee = Depends(get_current_employee), db: 
     ) is not None
     zalo_link = db.scalar(
         select(ZaloLink)
-        .where(ZaloLink.employee_id == current.id)
+        .where(
+            ZaloLink.employee_id == current.id,
+            ZaloLink.status.in_([ZaloLinkStatus.ACTIVE, ZaloLinkStatus.PENDING_HR]),
+        )
         .order_by(ZaloLink.created_at.desc())
     )
     return {
         "employee_id": current.id,
         "employee_code": current.employee_code,
         "full_name": current.full_name,
+        "attendance_mode": current.attendance_mode,
         "has_face_registered": has_face,
         "zalo_status": zalo_link.status.value if zalo_link else "unlinked",
         "zalo_display_name": zalo_link.zalo_display_name if zalo_link else None,
+        "zalo_user_id": zalo_link.zalo_user_id if zalo_link else None,
     }
+
+
+@router.post("/me/unlink-zalo")
+def unlink_my_zalo(current: Employee = Depends(get_current_employee), db: Session = Depends(get_db)):
+    """Nhân viên tự hủy / xóa liên kết tài khoản Zalo của chính mình."""
+    from datetime import datetime, timezone
+    from app.services.audit_service import write_audit_log
+
+    links = db.scalars(
+        select(ZaloLink).where(
+            ZaloLink.employee_id == current.id,
+            ZaloLink.status.in_([ZaloLinkStatus.ACTIVE, ZaloLinkStatus.PENDING_HR]),
+        )
+    ).all()
+    if not links:
+        return {"unlinked": False, "count": 0}
+    now = datetime.now(timezone.utc)
+    for lk in links:
+        lk.status = ZaloLinkStatus.REVOKED
+        lk.revoked_at = now
+    write_audit_log(
+        db,
+        actor_id=current.id,
+        actor_type="employee",
+        action="zalo_self_unlinked",
+        entity_type="zalo_link",
+        entity_id=links[0].id,
+        reason="Nhân viên tự xóa liên kết Zalo",
+    )
+    db.commit()
+    return {"unlinked": True, "count": len(links)}
 
 
 @router.post("/consent")
@@ -110,6 +150,22 @@ def grant_consent(
     )
     db.commit()
     return {"id": consent.id, "consented_at": consent.consented_at}
+
+
+@router.post("/consent/revoke")
+def revoke_consent(
+    body: ResetIdentityRequest,
+    employee_id: uuid.UUID | None = None,
+    current: Employee = Depends(get_current_employee),
+    db: Session = Depends(get_db),
+):
+    """Điều 14.2: Nhân viên rút lại đồng ý sinh trắc học & chuyển chấm công thay thế."""
+    target_id = _resolve_target_self_or_hr(current, employee_id)
+    res = onboarding_service.revoke_biometric_consent(
+        db, employee_id=target_id, actor_id=current.id, reason=body.reason
+    )
+    db.commit()
+    return res
 
 
 @router.post("/face-vector")
@@ -135,10 +191,13 @@ def register_face_from_image(
     current: Employee = Depends(get_current_employee),
     db: Session = Depends(get_db),
 ):
-    """CV thật: nhận ảnh webcam -> YuNet detect + SFace trích vector -> mã hóa Fernet -> lưu DB."""
+    """CV thật: hỗ trợ 1 ảnh hoặc 3 ảnh liên tiếp (Centroid) -> trích vector SFace -> mã hóa Fernet -> lưu DB."""
     target_id = _resolve_target_self_or_hr(current, body.employee_id)
-    image_bytes = _decode_b64_image(body.image_b64)
-    _img, face_box, vec = cv_service.extract_face_embedding(image_bytes, require_single_face=True)
+    b64_list = [b for b in (body.images_b64 or []) if b]
+    if not b64_list and body.image_b64:
+        b64_list = [body.image_b64]
+    images_bytes = [_decode_b64_image(b) for b in b64_list]
+    _img, face_box, vec = cv_service.extract_centroid_embedding(images_bytes, require_single_face=True)
     encrypted = cv_service.encrypt_vector(vec)
     fv = onboarding_service.register_face_vector(
         db,
@@ -201,7 +260,7 @@ def submit_zalo_token(body: ZaloSubmitTokenRequest, db: Session = Depends(get_db
 
 @router.get("/zalo-links/pending")
 def list_pending_zalo_links(
-    _hr: Employee = Depends(require_roles(UserRole.HR, UserRole.ADMIN)),
+    _hr: Employee = Depends(require_roles(UserRole.HR)),
     db: Session = Depends(get_db),
 ):
     rows = db.execute(
@@ -214,6 +273,12 @@ def list_pending_zalo_links(
         zl.employee_id: zl
         for zl in db.scalars(select(ZaloLink).where(ZaloLink.status == ZaloLinkStatus.ACTIVE)).all()
     }
+    from app.models.org import ZaloLinkToken
+
+    tokens_by_emp: dict = {}
+    for tok in db.scalars(select(ZaloLinkToken).order_by(ZaloLinkToken.created_at.desc())).all():
+        tokens_by_emp.setdefault(tok.employee_id, tok)
+
     return [
         {
             "id": link.id,
@@ -229,6 +294,7 @@ def list_pending_zalo_links(
             "current_zalo_user_id": (
                 active_links[link.employee_id].zalo_user_id if link.employee_id in active_links else None
             ),
+            "otp_issued_at": tokens_by_emp[link.employee_id].created_at if link.employee_id in tokens_by_emp else None,
             "created_at": link.created_at,
         }
         for link, emp in rows
@@ -239,7 +305,7 @@ def list_pending_zalo_links(
 def review_zalo_link(
     link_id: uuid.UUID,
     body: ZaloReviewRequest,
-    hr: Employee = Depends(require_roles(UserRole.HR, UserRole.ADMIN)),
+    hr: Employee = Depends(require_roles(UserRole.HR)),
     db: Session = Depends(get_db),
 ):
     link = onboarding_service.hr_review_zalo_link(
@@ -281,7 +347,7 @@ def hr_reset_face(
 def resign(
     employee_id: uuid.UUID,
     body: ResignRequest,
-    hr: Employee = Depends(require_roles(UserRole.HR, UserRole.ADMIN)),
+    hr: Employee = Depends(require_roles(UserRole.HR)),
     db: Session = Depends(get_db),
 ):
     emp = onboarding_service.resign_employee(
@@ -289,3 +355,67 @@ def resign(
     )
     db.commit()
     return {"employee_id": emp.id, "status": emp.status.value, "resigned_at": emp.resigned_at}
+
+
+@router.post("/employees/{employee_id}/enable-pin")
+def hr_enable_pin_mode(
+    employee_id: uuid.UUID,
+    hr: Employee = Depends(require_roles(UserRole.HR, UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    """HR cấp quyền chấm công PIN / Cổng nội bộ cho nhân viên."""
+    emp = db.get(Employee, employee_id)
+    if not emp:
+        raise HTTPException(status_code=404, detail="Không tìm thấy nhân viên.")
+    emp.attendance_mode = "alternative_pin"
+    write_audit_log(
+        db,
+        actor_id=hr.id,
+        actor_type=hr.role.value,
+        action="enable_alternative_pin",
+        entity_type="employee",
+        entity_id=emp.id,
+        after_value={"attendance_mode": "alternative_pin"},
+    )
+    db.commit()
+    return {"employee_id": emp.id, "attendance_mode": emp.attendance_mode}
+
+
+@router.get("/me/export")
+def export_my_personal_data(current: Employee = Depends(get_current_employee), db: Session = Depends(get_db)):
+    """Điều 14 NĐ13: Tải hồ sơ dữ liệu cá nhân (thông tin, consent, log quét mặt, đơn nghỉ)."""
+    consents = db.scalars(select(BiometricConsent).where(BiometricConsent.employee_id == current.id)).all()
+    scans = db.scalars(select(RawScanLog).where(RawScanLog.employee_id == current.id).order_by(RawScanLog.device_time.desc()).limit(100)).all()
+    leaves = db.scalars(select(LeaveRequest).where(LeaveRequest.employee_id == current.id).order_by(LeaveRequest.created_at.desc()).limit(100)).all()
+    payload = {
+        "employee": {
+            "employee_code": current.employee_code,
+            "full_name": current.full_name,
+            "role": current.role.value,
+            "status": current.status.value,
+            "attendance_mode": current.attendance_mode,
+            "joined_at": str(current.joined_at),
+        },
+        "biometric_consents": [
+            {
+                "consent_version": c.consent_version,
+                "consented_at": str(c.consented_at),
+                "revoked_at": str(c.revoked_at) if c.revoked_at else None,
+            }
+            for c in consents
+        ],
+        "recent_scans": [
+            {"device_time": str(s.device_time), "is_offline_sync": s.is_offline_sync}
+            for s in scans
+        ],
+        "leave_requests": [
+            {"request_code": lr.request_code, "start_at": str(lr.start_at), "end_at": str(lr.end_at), "total_days": str(lr.total_days), "status": lr.status.value}
+            for lr in leaves
+        ],
+    }
+    raw_bytes = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
+    return StreamingResponse(
+        io.BytesIO(raw_bytes),
+        media_type="application/json; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{current.employee_code}_personal_data.json"'},
+    )

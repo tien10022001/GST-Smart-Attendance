@@ -5,9 +5,14 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 
-# Local secrets (use .env.example as template)
+# Frontend dependencies (build output is in app/static/dist/)
+frontend/node_modules/
+
+# Local secrets & Office lock files (use .env.example as template)
 .env
 models_cv/.local_auth_secret.key
+models_cv/.local_fernet.key
+~$*
 
 # Temporary runtime captures (stranger snapshots)
 storage/

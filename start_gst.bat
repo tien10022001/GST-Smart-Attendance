@@ -23,7 +23,10 @@ if not exist ".env" (
     if exist ".env.example" copy ".env.example" ".env" >nul
 )
 
-:: 2. Kiem tra va khoi dong PostgreSQL (postgresql-x64-18)
+:: 2. Kiem tra va khoi dong PostgreSQL (cong 5432 hoac dich vu postgresql-x64-18)
+netstat -ano | findstr /r /c:":5432 .*LISTENING" >nul 2>&1
+if not errorlevel 1 goto :pg_ok
+
 set "PG_SERVICE=postgresql-x64-18"
 sc query "%PG_SERVICE%" | findstr /i "RUNNING" >nul 2>&1
 if not errorlevel 1 goto :pg_ok
@@ -36,8 +39,16 @@ if not errorlevel 1 goto :pg_ok
 echo [INFO] Can quyen Administrator de bat dich vu %PG_SERVICE% - hay chon Yes tren UAC...
 powershell -NoProfile -Command "Start-Process cmd -ArgumentList '/c net start %PG_SERVICE%' -Verb RunAs -Wait" >nul 2>&1
 sc query "%PG_SERVICE%" | findstr /i "RUNNING" >nul 2>&1
+if not errorlevel 1 goto :pg_ok
+
+echo [INFO] Dang khoi dong PostgreSQL truc tiep (khong can Windows Service)...
+if exist "C:\Program Files\PostgreSQL\18\bin\postgres.exe" (
+    start "GST PostgreSQL 18" /min "C:\Program Files\PostgreSQL\18\bin\postgres.exe" -D "C:\Program Files\PostgreSQL\18\data"
+    ping -n 4 127.0.0.1 >nul
+)
+netstat -ano | findstr /r /c:":5432 .*LISTENING" >nul 2>&1
 if errorlevel 1 (
-    echo [LOI] Khong the bat dich vu %PG_SERVICE%. Vui long bat PostgreSQL thu cong roi chay lai.
+    echo [LOI] Khong the bat PostgreSQL cong 5432. Vui long kiem tra lai thu muc data PostgreSQL.
     pause
     exit /b 1
 )

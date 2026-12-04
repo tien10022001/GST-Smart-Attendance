@@ -11,10 +11,25 @@ from app.services.onboarding_service import DomainError
 from app.services.scheduler_service import start_scheduler, stop_scheduler
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+DIST_DIR = STATIC_DIR / "dist"
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    try:
+        from app.core.database import SessionLocal, ensure_schema_updates
+        from app.services import policy_service
+
+        ensure_schema_updates()
+        db = SessionLocal()
+        try:
+            policy_service.seed_default_policies(db)
+            policy_service.ensure_standard_leave_types(db)
+            db.commit()
+        finally:
+            db.close()
+    except Exception:
+        pass
     start_scheduler()
     try:
         yield
@@ -37,13 +52,24 @@ def health_check() -> dict[str, str]:
 
 @app.get("/", include_in_schema=False)
 def web_portal():
-    return FileResponse(STATIC_DIR / "index.html")
+    no_cache = {"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"}
+    if (DIST_DIR / "index.html").exists():
+        return FileResponse(DIST_DIR / "index.html", headers=no_cache)
+    return FileResponse(STATIC_DIR / "index.html", headers=no_cache)
 
 
 @app.get("/kiosk", include_in_schema=False)
 def kiosk_portal():
-    return FileResponse(STATIC_DIR / "kiosk.html")
+    no_cache = {"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"}
+    if (STATIC_DIR / "kiosk.html").exists():
+        return FileResponse(STATIC_DIR / "kiosk.html", headers=no_cache)
+    if (DIST_DIR / "index.html").exists():
+        return FileResponse(DIST_DIR / "index.html", headers=no_cache)
+    return FileResponse(STATIC_DIR / "kiosk.html", headers=no_cache)
 
+
+if (DIST_DIR / "assets").exists():
+    app.mount("/assets", StaticFiles(directory=str(DIST_DIR / "assets")), name="assets")
 
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")

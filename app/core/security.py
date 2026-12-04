@@ -92,9 +92,29 @@ def get_current_employee(
     return emp
 
 
+def get_effective_roles(emp: Employee) -> set[UserRole]:
+    """Hợp nhất vai trò chính và danh sách đa vai trò (nếu có)."""
+    roles = {emp.role}
+    valid_vals = {r.value for r in UserRole}
+    for raw in (emp.roles_json or []):
+        if raw in valid_vals:
+            roles.add(UserRole(raw))
+    return roles
+
+
+def get_ordered_role_values(emp: Employee) -> list[str]:
+    eff = get_effective_roles(emp)
+    order = [UserRole.EMPLOYEE, UserRole.MANAGER, UserRole.HR, UserRole.DIRECTOR, UserRole.ADMIN]
+    return [r.value for r in order if r in eff]
+
+
+def has_any_role(emp: Employee, *allowed: UserRole) -> bool:
+    return bool(get_effective_roles(emp) & set(allowed))
+
+
 def require_roles(*allowed: UserRole):
     def _checker(emp: Employee = Depends(get_current_employee)) -> Employee:
-        if emp.role not in allowed:
+        if not has_any_role(emp, *allowed):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Không đủ quyền truy cập.")
         return emp
 

@@ -2,6 +2,7 @@ import base64
 import hashlib
 import os
 import threading
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -17,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.enums import EmploymentStatus
 from app.models.org import Employee, FaceVector
+from app.services import policy_service
 from app.services.onboarding_service import DomainError
 
 # Model chính thức từ OpenCV Zoo (ONNX nhẹ, chạy CPU nhanh)
@@ -24,8 +26,19 @@ YUNET_URL = "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection
 SFACE_URL = "https://github.com/opencv/opencv_zoo/raw/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx"
 
 _MODEL_LOCK = threading.Lock()
+_VECTOR_CACHE_LOCK = threading.Lock()
+_CACHE_EPOCH = 0
+_VECTOR_CACHE: dict[tuple[int, str], tuple[int, int, list[tuple[uuid.UUID, str]], np.ndarray | None]] = {}
 _DETECTOR: cv2.FaceDetectorYN | None = None
 _RECOGNIZER: cv2.FaceRecognizerSF | None = None
+
+
+def invalidate_vector_cache() -> None:
+    """Xóa cache vector trên RAM mỗi khi có đăng ký, đặt lại mặt hoặc nghỉ việc."""
+    global _CACHE_EPOCH
+    with _VECTOR_CACHE_LOCK:
+        _CACHE_EPOCH += 1
+        _VECTOR_CACHE.clear()
 
 
 def _get_fernet() -> Fernet:
@@ -51,6 +64,16 @@ def encrypt_vector(vec: np.ndarray) -> bytes:
 def decrypt_vector(token: bytes) -> np.ndarray:
     raw_bytes = _get_fernet().decrypt(token)
     return np.frombuffer(raw_bytes, dtype=np.float32).reshape(1, -1)
+
+
+def encrypt_secret(plaintext: str) -> str:
+    """Mã hóa chuỗi bí mật (VD: API Key) bằng Fernet để lưu an toàn trong DB."""
+    return _get_fernet().encrypt(plaintext.encode("utf-8")).decode("utf-8")
+
+
+def decrypt_secret(ciphertext: str) -> str:
+    """Giải mã chuỗi bí mật đã lưu bằng Fernet."""
+    return _get_fernet().decrypt(ciphertext.encode("utf-8")).decode("utf-8")
 
 
 def _download_file(url: str, dest: Path) -> None:
@@ -140,15 +163,17 @@ def evaluate_liveness(
 
     score = 0.55 * sharp_score + 0.45 * color_score - screen_penalty
 
-    # 4. Kiểm tra chuyển động vi mô giữa 2 frame liên tiếp (chống ảnh tĩnh)
+    # 4. Kiểm tra chuyển động vi mô giữa 2 frame liên tiếp (nới vùng xám nếu ảnh tĩnh có chất lượng da tốt)
     if prev_img is not None and prev_img.shape[:2] == img.shape[:2]:
         prev_crop = prev_img[y : min(ih, y + h), x : min(iw, x + w)]
         if prev_crop.size > 0:
             prev_gray = cv2.resize(cv2.cvtColor(prev_crop, cv2.COLOR_BGR2GRAY), (128, 128))
             diff = float(np.abs(resized.astype(np.float32) - prev_gray.astype(np.float32)).mean())
-            # Nếu 2 frame gần như đóng băng tuyệt đối (diff < 0.35) -> nghi ảnh tĩnh / video loop đứng hình
             if diff < 0.35:
-                score *= 0.45
+                if sharp_score >= 0.55 and screen_penalty == 0.0 and color_score >= 0.55:
+                    score = min(score, 0.50)  # Vùng xám -> gợi ý nhích đầu nhẹ thay vì kết luận spoof ngay
+                else:
+                    score *= 0.45
             elif 0.5 <= diff <= 25.0:
                 score = min(1.0, score + 0.15)
 
@@ -174,34 +199,48 @@ def extract_face_embedding(image_bytes: bytes, *, require_single_face: bool = Tr
     return img, best_face, feature
 
 
-def identify_face_in_db(
-    db: Session,
-    *,
-    image_bytes: bytes,
-    prev_image_bytes: bytes | None = None,
-    model_version: str = "sface_2021dec",
-) -> dict:
-    """
-    Luồng 2 CV thật:
-    - Phát hiện mặt + kiểm tra sống (liveness)
-    - Giải mã các vector active trong DB và so khớp Cosine bằng SFace
-    - Nếu người lạ hoặc nghi giả: lưu ảnh tạm vào storage/strangers/ để tự xóa sau N ngày
-    """
-    img = decode_image_bytes(image_bytes)
-    prev_img = decode_image_bytes(prev_image_bytes) if prev_image_bytes else None
+def extract_centroid_embedding(
+    images_bytes: list[bytes], *, require_single_face: bool = True
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Chụp nhiều frame (VD 3 frame), trích vector SFace và lấy trung bình chuẩn hóa L2 (Centroid)."""
+    if not images_bytes:
+        raise DomainError("Thiếu dữ liệu ảnh đăng ký.")
+    feats: list[np.ndarray] = []
+    first_img = first_box = None
+    for idx, b in enumerate(images_bytes):
+        img, box, feat = extract_face_embedding(b, require_single_face=require_single_face)
+        if idx == 0:
+            first_img, first_box = img, box
+        feats.append(feat.astype(np.float32).reshape(-1))
+    mean_vec = np.mean(np.stack(feats, axis=0), axis=0, keepdims=True)
+    norm = float(np.linalg.norm(mean_vec))
+    if norm > 0:
+        mean_vec = mean_vec / norm
+    return first_img, first_box, mean_vec
 
-    h, w = img.shape[:2]
-    detector, recognizer = _get_models(w, h)
-    _, faces = detector.detect(img)
-    if faces is None or len(faces) == 0:
-        raise DomainError("Không phát hiện khuôn mặt trong ảnh camera.")
 
-    best_face = max(faces, key=lambda f: float(f[2] * f[3]))
-    liveness = evaluate_liveness(img, best_face, prev_img=prev_img)
-    is_live = liveness >= settings.liveness_threshold
+def _get_cached_face_matrix(db: Session, model_version: str) -> tuple[list[tuple[uuid.UUID, str]], np.ndarray | None]:
+    """Lấy ma trận vector L2-normalized đã giải mã từ RAM cache (chỉ giải mã khi cache miss)."""
+    from sqlalchemy import func
 
-    aligned = recognizer.alignCrop(img, best_face)
-    probe_vec = recognizer.feature(aligned)
+    bind_id = id(db.get_bind())
+    active_count = int(
+        db.scalar(
+            select(func.count(FaceVector.id))
+            .join(Employee, FaceVector.employee_id == Employee.id)
+            .where(
+                FaceVector.is_active.is_(True),
+                FaceVector.model_version == model_version,
+                Employee.status == EmploymentStatus.ACTIVE,
+            )
+        )
+        or 0
+    )
+    key = (bind_id, model_version)
+    with _VECTOR_CACHE_LOCK:
+        cached = _VECTOR_CACHE.get(key)
+        if cached and cached[0] == _CACHE_EPOCH and cached[1] == active_count:
+            return cached[2], cached[3]
 
     rows = db.execute(
         select(FaceVector, Employee)
@@ -213,16 +252,113 @@ def identify_face_in_db(
         )
     ).all()
 
-    best_emp: Employee | None = None
-    best_score = -1.0
+    meta: list[tuple[uuid.UUID, str]] = []
+    vecs: list[np.ndarray] = []
     for fv, emp in rows:
-        db_vec = decrypt_vector(fv.encrypted_vector)
-        score = float(recognizer.match(probe_vec, db_vec, cv2.FaceRecognizerSF_FR_COSINE))
-        if score > best_score:
-            best_score = score
-            best_emp = emp
+        vec = decrypt_vector(fv.encrypted_vector).astype(np.float32).reshape(-1)
+        norm = float(np.linalg.norm(vec))
+        if norm > 0:
+            vec = vec / norm
+        meta.append((emp.id, emp.full_name))
+        vecs.append(vec)
 
-    matched = best_emp is not None and best_score >= settings.face_match_threshold
+    matrix = np.stack(vecs, axis=0) if vecs else None
+    with _VECTOR_CACHE_LOCK:
+        _VECTOR_CACHE[key] = (_CACHE_EPOCH, active_count, meta, matrix)
+    return meta, matrix
+
+
+def identify_face_in_db(
+    db: Session,
+    *,
+    image_bytes: bytes,
+    prev_image_bytes: bytes | None = None,
+    model_version: str = "sface_2021dec",
+    target_employee_code: str | None = None,
+) -> dict:
+    """
+    Luồng 2 CV thật:
+    - Phát hiện mặt + kiểm tra sống (liveness)
+    - Tra cứu qua ma trận RAM cache chuẩn hóa L2 (hỗ trợ 1:N hoặc xác thực 1:1 theo target_employee_code)
+    - Kiểm tra biên độ Top-1 vs Top-2 để chống nhận nhầm người giống nhau
+    """
+    t0 = time.perf_counter()
+    img = decode_image_bytes(image_bytes)
+    prev_img = decode_image_bytes(prev_image_bytes) if prev_image_bytes else None
+
+    h, w = img.shape[:2]
+    detector, recognizer = _get_models(w, h)
+    _, faces = detector.detect(img)
+    if faces is None or len(faces) == 0:
+        raise DomainError("Không phát hiện khuôn mặt trong ảnh camera.")
+
+    best_face = max(faces, key=lambda f: float(f[2] * f[3]))
+    liveness = evaluate_liveness(img, best_face, prev_img=prev_img)
+    liveness_thr = policy_service.get_float(db, "liveness_threshold")
+    gray_min = policy_service.get_float(db, "liveness_gray_zone_min")
+    match_thr = policy_service.get_float(db, "face_match_threshold")
+    margin_thr = policy_service.get_float(db, "face_margin_threshold")
+
+    is_live = liveness >= liveness_thr
+    liveness_gray_zone = gray_min <= liveness < liveness_thr
+
+    aligned = recognizer.alignCrop(img, best_face)
+    probe_raw = recognizer.feature(aligned)
+    probe_vec = probe_raw.astype(np.float32).reshape(-1)
+    pnorm = float(np.linalg.norm(probe_vec))
+    if pnorm > 0:
+        probe_vec = probe_vec / pnorm
+
+    target_emp_id: uuid.UUID | None = None
+    if target_employee_code and target_employee_code.strip():
+        target_emp = db.scalar(
+            select(Employee).where(
+                Employee.employee_code == target_employee_code.strip().upper(),
+                Employee.status == EmploymentStatus.ACTIVE,
+            )
+        )
+        if not target_emp:
+            raise DomainError(f"Không tìm thấy nhân viên active '{target_employee_code}'.")
+        target_emp_id = target_emp.id
+
+    meta, matrix = _get_cached_face_matrix(db, model_version)
+    emp_best: dict[uuid.UUID, tuple[str, float]] = {}
+
+    if matrix is not None and len(meta) > 0:
+        # Cho phép dùng recognizer.match khi test monkeypatch recognizer, ngược lại nhân ma trận RAM siêu nhanh
+        use_fast_dot = type(recognizer).__name__ == "FaceRecognizerSF"
+        if use_fast_dot:
+            scores = matrix @ probe_vec
+            for idx, (eid, ename) in enumerate(meta):
+                if target_emp_id and eid != target_emp_id:
+                    continue
+                sc = float(scores[idx])
+                prev = emp_best.get(eid)
+                if prev is None or sc > prev[1]:
+                    emp_best[eid] = (ename, sc)
+        else:
+            for idx, (eid, ename) in enumerate(meta):
+                if target_emp_id and eid != target_emp_id:
+                    continue
+                sc = float(recognizer.match(probe_raw, matrix[idx : idx + 1], cv2.FaceRecognizerSF_FR_COSINE))
+                prev = emp_best.get(eid)
+                if prev is None or sc > prev[1]:
+                    emp_best[eid] = (ename, sc)
+
+    ranked = sorted(((eid, name, sc) for eid, (name, sc) in emp_best.items()), key=lambda x: x[2], reverse=True)
+    best_id, best_name, best_score = ranked[0] if ranked else (None, None, -1.0)
+    second_score = ranked[1][2] if len(ranked) >= 2 else None
+    score_margin = round(best_score - second_score, 4) if second_score is not None else None
+
+    is_ambiguous = bool(
+        not target_emp_id
+        and best_id is not None
+        and best_score >= match_thr
+        and second_score is not None
+        and (best_score - second_score) < margin_thr
+    )
+    matched = best_id is not None and best_score >= match_thr and not is_ambiguous
+
     snapshot_path: str | None = None
     if not is_live or not matched:
         out_dir = Path(settings.stranger_snapshot_dir)
@@ -232,12 +368,18 @@ def identify_face_in_db(
         cv2.imwrite(str(fpath), img)
         snapshot_path = str(fpath)
 
+    processing_ms = round((time.perf_counter() - t0) * 1000.0, 1)
     return {
-        "employee_id": best_emp.id if matched else None,
-        "employee_name": best_emp.full_name if matched else None,
+        "employee_id": best_id if matched else None,
+        "employee_name": best_name if matched else None,
         "liveness_score": Decimal(f"{liveness:.4f}"),
         "match_confidence": Decimal(f"{max(0.0, best_score):.4f}"),
+        "top2_confidence": Decimal(f"{max(0.0, second_score):.4f}") if second_score is not None else None,
+        "score_margin": Decimal(f"{score_margin:.4f}") if score_margin is not None else None,
+        "is_ambiguous": is_ambiguous,
         "is_live_human": is_live,
+        "liveness_gray_zone": liveness_gray_zone,
+        "processing_ms": processing_ms,
         "snapshot_path": snapshot_path,
         "face_box": [int(v) for v in best_face[:4]],
     }

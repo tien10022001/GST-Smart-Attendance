@@ -74,12 +74,37 @@
               class="px-3 py-1.5 rounded-full text-xs font-semibold bg-white/90 text-orange-600 shadow backdrop-blur transition hover:bg-white">
               ● Tự động
             </button>
-            <button id="btn-manual-scan" onclick="scanOnce(true)"
-              class="px-3 py-1.5 rounded-full text-xs font-semibold bg-orange-500/90 hover:bg-orange-500 text-white shadow backdrop-blur transition">
-              Quét ngay
+            <button id="offline-queue-badge" onclick="flushOfflineQueue()"
+              class="hidden px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-500 text-white shadow backdrop-blur transition">
+              ⏳ Chờ đồng bộ: 0
             </button>
           </div>
           <div id="kiosk-clock" class="px-3.5 py-1.5 rounded-full text-xs font-mono font-semibold bg-slate-900/65 text-white backdrop-blur"></div>
+        </div>
+
+        <!-- Tech View HUD (ẩn mặc định, bật bằng nút Tech View hoặc ?tech=1) -->
+        <div id="tech-hud" class="hidden absolute top-14 left-4 px-3.5 py-2.5 rounded-2xl bg-slate-950/80 border border-orange-400/40 text-xs font-mono text-slate-100 backdrop-blur-md space-y-0.5 pointer-events-none shadow-lg">
+          <div class="text-orange-400 font-bold">CV TELEMETRY (YuNet + SFace)</div>
+          <div id="tech-metrics-body">Chờ lượt quét...</div>
+        </div>
+
+        <!-- Khung xác minh 1:1 khi phát hiện 2 khuôn mặt sát điểm (sinh đôi) -->
+        <div id="twin-verify-box" class="hidden absolute top-4 left-4 right-4 sm:left-auto sm:w-80 bg-white/95 backdrop-blur-md rounded-2xl p-3.5 shadow-2xl border border-orange-200 z-20">
+          <div class="flex items-start justify-between gap-2 mb-2">
+            <div>
+              <p class="text-xs font-bold text-orange-600 uppercase tracking-wide">Xác minh 1:1</p>
+              <p class="text-xs text-slate-600">2 khuôn mặt khớp sát điểm. Nhập mã NV để xác nhận:</p>
+            </div>
+            <button type="button" onclick="hideTwinVerify()" class="text-slate-400 hover:text-slate-600 text-xs font-bold px-1.5">✕</button>
+          </div>
+          <div class="flex gap-2">
+            <input id="twin-emp-code" type="text" placeholder="VD: NV01"
+              class="flex-1 px-2.5 py-1.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-orange-400" />
+            <button type="button" onclick="submitTwinVerify()"
+              class="px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold shrink-0">
+              Xác nhận
+            </button>
+          </div>
         </div>
 
         <!-- Thông báo tích xanh / cảnh báo nổi trực tiếp bên trong khung camera -->
@@ -92,68 +117,54 @@
       </div>
     </section>
 
-    <!-- CHẾ ĐỘ 2: ĐĂNG KÝ MẶT & ZALO (CHIA BƯỚC PHẲNG, ẨN CAMERA KHI CHƯA CẦN) -->
+    <!-- CHẾ ĐỘ 2: ĐĂNG KÝ MẶT & ZALO -->
     <section id="view-register" class="hidden anim-fade w-full">
-      <!-- 2A. Màn hình Đăng nhập / Đăng ký mới (Không hiện camera) -->
-      <div id="reg-auth-stage" class="max-w-md mx-auto bg-white rounded-3xl p-7 shadow-xl shadow-orange-900/5 ring-1 ring-orange-100 space-y-5">
-        <div class="text-center space-y-1">
-          <span class="inline-block px-3 py-1 rounded-full bg-orange-100 text-orange-600 text-xs font-semibold">Định danh nhân viên</span>
+      <!-- 2A. Màn hình Đăng nhập / Đăng ký mới (Cố định dài rộng) -->
+      <div id="reg-auth-stage" class="w-[460px] max-w-full h-[470px] mx-auto bg-white rounded-3xl p-7 shadow-xl shadow-orange-900/5 ring-1 ring-orange-100 flex flex-col justify-center gap-5">
+        <div class="text-center">
           <h2 id="auth-title" class="text-xl font-bold text-slate-900">Đăng nhập tài khoản</h2>
-          <p id="auth-sub" class="text-xs text-slate-500">Xác nhận danh tính trước khi đăng ký khuôn mặt &amp; Zalo</p>
         </div>
 
         <!-- Form Đăng nhập -->
         <form id="reg-login-box" onsubmit="event.preventDefault(); kioskEmpLogin();" class="space-y-3.5 text-sm">
           <input id="reg-code" autocomplete="username"
             class="w-full bg-orange-50/50 border border-orange-200 focus:border-orange-500 focus:bg-white rounded-xl px-4 py-2.5 outline-none transition"
-            placeholder="Mã nhân viên (VD: NV01)..." required />
+            placeholder="Mã nhân viên" required />
           <input id="reg-pass" type="password" autocomplete="current-password"
             class="w-full bg-orange-50/50 border border-orange-200 focus:border-orange-500 focus:bg-white rounded-xl px-4 py-2.5 outline-none transition"
-            placeholder="Mật khẩu..." required />
+            placeholder="Mật khẩu" required />
           <button id="btn-kiosk-login" type="submit"
             class="w-full py-3 bg-orange-500 hover:bg-orange-600 active:scale-[0.99] text-white rounded-xl font-semibold shadow-md shadow-orange-500/20 transition-all">
             Tiếp tục
           </button>
           <div class="text-center pt-1">
             <button type="button" onclick="toggleNewAccountForm(true)" class="text-xs font-medium text-orange-600 hover:underline">
-              Nhân viên mới? Đăng ký hồ sơ tại đây
+              Đăng ký hồ sơ mới
             </button>
           </div>
         </form>
 
         <!-- Form Đăng ký mới -->
         <form id="reg-signup-box" onsubmit="event.preventDefault(); kioskEmpSignup();" class="hidden space-y-3 text-sm">
-          <div>
-            <label class="text-xs font-medium text-slate-600">Mã nhân viên <span class="text-rose-500">*</span></label>
-            <input id="su-code" pattern="[A-Za-z0-9_-]{2,32}" title="Viết liền không dấu, VD: NV03"
-              class="mt-1 w-full bg-orange-50/50 border border-orange-200 focus:border-orange-500 focus:bg-white rounded-xl px-4 py-2.5 outline-none transition uppercase"
-              placeholder="VD: NV03 (viết liền không dấu)" required />
-          </div>
-          <div>
-            <label class="text-xs font-medium text-slate-600">Họ và tên <span class="text-rose-500">*</span></label>
-            <input id="su-name" minlength="2"
-              class="mt-1 w-full bg-orange-50/50 border border-orange-200 focus:border-orange-500 focus:bg-white rounded-xl px-4 py-2.5 outline-none transition"
-              placeholder="VD: Nguyễn Văn A" required />
-          </div>
-          <div>
-            <label class="text-xs font-medium text-slate-600">Phòng ban <span class="text-rose-500">*</span></label>
-            <select id="su-dept"
-              class="mt-1 w-full bg-orange-50/50 border border-orange-200 focus:border-orange-500 focus:bg-white rounded-xl px-4 py-2.5 outline-none transition" required>
-            </select>
-          </div>
-          <div>
-            <label class="text-xs font-medium text-slate-600">Mật khẩu <span class="text-rose-500">*</span></label>
-            <input id="su-pass" type="password" minlength="4"
-              class="mt-1 w-full bg-orange-50/50 border border-orange-200 focus:border-orange-500 focus:bg-white rounded-xl px-4 py-2.5 outline-none transition"
-              placeholder="Tối thiểu 4 ký tự..." required />
-          </div>
+          <input id="su-code" pattern="[A-Za-z0-9_-]{2,32}" title="Viết liền không dấu, VD: NV03"
+            class="w-full bg-orange-50/50 border border-orange-200 focus:border-orange-500 focus:bg-white rounded-xl px-4 py-2.5 outline-none transition uppercase"
+            placeholder="Mã nhân viên (VD: NV03)" required />
+          <input id="su-name" minlength="2"
+            class="w-full bg-orange-50/50 border border-orange-200 focus:border-orange-500 focus:bg-white rounded-xl px-4 py-2.5 outline-none transition"
+            placeholder="Họ và tên" required />
+          <select id="su-dept"
+            class="w-full bg-orange-50/50 border border-orange-200 focus:border-orange-500 focus:bg-white rounded-xl px-4 py-2.5 outline-none transition" required>
+          </select>
+          <input id="su-pass" type="password" minlength="4"
+            class="w-full bg-orange-50/50 border border-orange-200 focus:border-orange-500 focus:bg-white rounded-xl px-4 py-2.5 outline-none transition"
+            placeholder="Mật khẩu (tối thiểu 4 ký tự)" required />
           <button id="btn-kiosk-signup" type="submit"
             class="w-full py-3 bg-orange-500 hover:bg-orange-600 active:scale-[0.99] text-white rounded-xl font-semibold shadow-md shadow-orange-500/20 transition-all">
             Tạo hồ sơ &amp; Tiếp tục
           </button>
           <div class="text-center pt-1">
             <button type="button" onclick="toggleNewAccountForm(false)" class="text-xs text-slate-500 hover:underline">
-              Đã có tài khoản? Quay lại Đăng nhập
+              Quay lại Đăng nhập
             </button>
           </div>
         </form>
@@ -161,14 +172,11 @@
         <div id="auth-msg" class="text-xs text-center text-rose-600 font-medium min-h-[16px]"></div>
       </div>
 
-      <!-- 2B. Wizard 3 Bước (Không lồng card, chuyển cảnh mượt mà) -->
-      <div id="reg-wizard-stage" class="hidden max-w-4xl mx-auto bg-white rounded-3xl p-6 sm:p-8 shadow-xl shadow-orange-900/5 ring-1 ring-orange-100 space-y-6">
+      <!-- 2B. Wizard 3 Bước (Cố định dài rộng) -->
+      <div id="reg-wizard-stage" class="hidden w-[780px] max-w-full h-[500px] mx-auto bg-white rounded-3xl p-6 sm:p-7 shadow-xl shadow-orange-900/5 ring-1 ring-orange-100 flex flex-col justify-between">
         <!-- Thanh tiến trình 3 bước -->
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-orange-100 pb-4">
-          <div>
-            <span class="text-xs text-slate-400">Nhân viên đang thao tác</span>
-            <div id="reg-emp-label" class="font-bold text-slate-900"></div>
-          </div>
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-orange-100 pb-3.5 shrink-0">
+          <div id="reg-emp-label" class="font-bold text-slate-900"></div>
           <div class="flex items-center gap-2 text-xs font-semibold">
             <span id="kiosk-idle-badge" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 font-mono"></span>
             <span id="pill-s1" class="px-3 py-1 rounded-full bg-orange-500 text-white transition-all">1. Đồng ý</span>
@@ -179,73 +187,63 @@
           </div>
         </div>
 
-        <!-- Bước 1: Văn bản đồng ý -->
-        <div id="wiz-step-1" class="anim-fade max-w-xl mx-auto py-4 space-y-5">
-          <div class="space-y-2">
-            <h3 class="text-lg font-bold text-slate-900">Đồng ý thu thập dữ liệu sinh trắc học</h3>
-            <p class="text-sm text-slate-600 leading-relaxed bg-orange-50/70 p-4 rounded-2xl border border-orange-100">
-              Khuôn mặt của bạn được mã hóa thành vector đặc trưng để chấm công và tính lương. Hệ thống <b>không lưu ảnh gốc</b> và sẽ xóa vector khi bạn nghỉ việc.
-            </p>
-          </div>
-          <label class="flex items-center gap-3 text-sm text-slate-700 cursor-pointer select-none">
-            <input id="reg-consent" type="checkbox" class="w-4 h-4 accent-orange-500 rounded" />
-            <span>Tôi đã đọc và đồng ý thu thập dữ liệu khuôn mặt.</span>
-          </label>
-          <div class="flex gap-3 pt-2">
-            <button onclick="kioskFinishReg()" class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-medium transition">Hủy</button>
-            <button id="btn-step1-next" onclick="goStep2()" class="flex-1 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold shadow-md shadow-orange-500/20 transition">
-              Đồng ý &amp; Mở Camera
-            </button>
-          </div>
-        </div>
-
-        <!-- Bước 2: Chụp khuôn mặt (Chỉ hiện camera ở bước này) -->
-        <div id="wiz-step-2" class="hidden anim-fade grid md:grid-cols-12 gap-6 items-center">
-          <div class="md:col-span-7 relative bg-slate-900 rounded-2xl overflow-hidden aspect-video ring-1 ring-orange-200">
-            <video id="reg-video" autoplay playsinline muted class="w-full h-full object-cover scale-x-[-1]"></video>
-            <canvas id="reg-overlay" class="absolute inset-0 w-full h-full pointer-events-none scale-x-[-1]"></canvas>
-          </div>
-          <div class="md:col-span-5 space-y-4">
-            <h3 class="text-lg font-bold text-slate-900">Chụp khuôn mặt đăng ký</h3>
-            <p class="text-sm text-slate-600">Nhìn thẳng vào camera, đủ sáng và chỉ có một mình bạn trong khung hình.</p>
-            <button id="btn-capture-face" onclick="kioskRegisterFace()"
-              class="w-full py-3 rounded-xl bg-orange-500 hover:bg-orange-600 active:scale-[0.99] text-white font-semibold text-sm shadow-md shadow-orange-500/20 transition">
-              Chụp &amp; Lưu khuôn mặt
-            </button>
-            <button onclick="goStep3()" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-medium transition">
-              Đã có mặt? Bỏ qua sang Bước 3
-            </button>
-          </div>
-        </div>
-
-        <!-- Bước 3: QR Code & Mã ngắn 6 số liên kết Zalo -->
-        <div id="wiz-step-3" class="hidden anim-fade max-w-xl mx-auto py-3 space-y-5">
-          <div class="text-center space-y-1">
-            <h3 class="text-lg font-bold text-slate-900">Liên kết tài khoản Zalo</h3>
-            <p class="text-xs sm:text-sm text-slate-500">
-              Quét mã QR bằng điện thoại hoặc gõ lệnh bên dưới gửi cho <b id="reg-bot-name">@Bot</b> trong nhóm Zalo
-            </p>
-          </div>
-
-          <div class="flex flex-col sm:flex-row items-center justify-center gap-6 p-5 rounded-2xl bg-orange-50/70 border border-orange-100">
-            <div class="bg-white p-3 rounded-2xl shadow-sm ring-1 ring-orange-100 shrink-0">
-              <img id="reg-zalo-qr" alt="QR liên kết Zalo" class="w-40 h-40 object-contain" />
-            </div>
-            <div class="text-center sm:text-left space-y-2.5">
-              <div class="text-xs uppercase tracking-wider text-orange-600 font-semibold">Mã xác thực 1 lần</div>
-              <div id="reg-zalo-code" class="text-2xl sm:text-3xl font-mono font-bold tracking-wider text-slate-900">---</div>
-              <button onclick="kioskIssueZalo()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-orange-100 text-orange-600 text-xs font-semibold border border-orange-200 transition">
-                ↻ Tạo mã mới
+        <div class="flex-1 flex items-center justify-center py-2">
+          <!-- Bước 1: Đồng ý sinh trắc học -->
+          <div id="wiz-step-1" class="anim-fade w-full max-w-md mx-auto space-y-5">
+            <h3 class="text-lg font-bold text-slate-900 text-center">Đồng ý thu thập dữ liệu sinh trắc học</h3>
+            <label class="flex items-center gap-3 text-sm text-slate-700 cursor-pointer select-none bg-orange-50/70 p-4 rounded-2xl border border-orange-100">
+              <input id="reg-consent" type="checkbox" class="w-4 h-4 accent-orange-500 rounded shrink-0" />
+              <span>Tôi đồng ý thu thập dữ liệu khuôn mặt để chấm công.</span>
+            </label>
+            <div class="flex gap-3">
+              <button onclick="kioskFinishReg()" class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-medium transition">Hủy</button>
+              <button id="btn-step1-next" onclick="goStep2()" class="flex-1 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold shadow-md shadow-orange-500/20 transition">
+                Đồng ý &amp; Mở Camera
               </button>
             </div>
           </div>
 
-          <button onclick="kioskFinishReg()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-md transition">
-            Hoàn tất &amp; Quay lại Chấm công
-          </button>
+          <!-- Bước 2: Chụp khuôn mặt -->
+          <div id="wiz-step-2" class="hidden anim-fade w-full grid md:grid-cols-12 gap-6 items-center">
+            <div class="md:col-span-7 relative bg-slate-900 rounded-2xl overflow-hidden aspect-video ring-1 ring-orange-200">
+              <video id="reg-video" autoplay playsinline muted class="w-full h-full object-cover scale-x-[-1]"></video>
+              <canvas id="reg-overlay" class="absolute inset-0 w-full h-full pointer-events-none scale-x-[-1]"></canvas>
+            </div>
+            <div class="md:col-span-5 space-y-3.5">
+              <h3 class="text-lg font-bold text-slate-900">Chụp khuôn mặt</h3>
+              <button id="btn-capture-face" onclick="kioskRegisterFace()"
+                class="w-full py-3 rounded-xl bg-orange-500 hover:bg-orange-600 active:scale-[0.99] text-white font-semibold text-sm shadow-md shadow-orange-500/20 transition">
+                Chụp &amp; Lưu khuôn mặt
+              </button>
+              <button onclick="goStep3()" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-medium transition">
+                Bỏ qua sang Bước 3
+              </button>
+            </div>
+          </div>
+
+          <!-- Bước 3: QR Code & Mã liên kết Zalo -->
+          <div id="wiz-step-3" class="hidden anim-fade w-full max-w-lg mx-auto space-y-4">
+            <h3 class="text-lg font-bold text-slate-900 text-center">Liên kết Zalo</h3>
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-6 p-5 rounded-2xl bg-orange-50/70 border border-orange-100">
+              <div class="bg-white p-2.5 rounded-2xl shadow-sm ring-1 ring-orange-100 shrink-0">
+                <img id="reg-zalo-qr" alt="QR liên kết Zalo" class="w-36 h-36 object-contain" />
+              </div>
+              <div class="text-center sm:text-left space-y-2">
+                <div id="reg-bot-name" class="text-xs text-orange-600 font-semibold">@Bot</div>
+                <div id="reg-zalo-code" class="text-2xl sm:text-3xl font-mono font-bold tracking-wider text-slate-900">---</div>
+                <button onclick="kioskIssueZalo()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-orange-100 text-orange-600 text-xs font-semibold border border-orange-200 transition">
+                  ↻ Tạo mã mới
+                </button>
+              </div>
+            </div>
+
+            <button onclick="kioskFinishReg()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-md transition">
+              Hoàn tất
+            </button>
+          </div>
         </div>
 
-        <div id="reg-msg" class="text-xs text-center font-medium text-orange-600 min-h-[16px]"></div>
+        <div id="reg-msg" class="text-xs text-center font-medium text-orange-600 min-h-[16px] shrink-0"></div>
       </div>
     </section>
   </main>
@@ -260,6 +258,19 @@
     let activeDeviceCode = '';
     let kioskIdleLimitSec = 60;
     let kioskLastActivity = Date.now();
+    let techView = new URLSearchParams(window.location.search).get('tech') === '1';
+
+    function toggleTechView() {
+      techView = !techView;
+      const btn = document.getElementById('toggle-tech');
+      const hud = document.getElementById('tech-hud');
+      if (hud) hud.classList.toggle('hidden', !techView);
+      if (btn) {
+        btn.className = techView
+          ? 'px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500 text-white shadow backdrop-blur transition'
+          : 'px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900/65 hover:bg-slate-900/85 text-white/90 shadow backdrop-blur transition';
+      }
+    }
 
     function touchKioskActivity() {
       kioskLastActivity = Date.now();
@@ -316,9 +327,8 @@
       document.getElementById('reg-login-box').classList.toggle('hidden', showSignup);
       document.getElementById('reg-signup-box').classList.toggle('hidden', !showSignup);
       document.getElementById('auth-title').textContent = showSignup ? 'Đăng ký nhân viên mới' : 'Đăng nhập tài khoản';
-      document.getElementById('auth-sub').textContent = showSignup
-        ? 'Tạo hồ sơ mới → Quét mặt & Zalo → Chờ HR duyệt'
-        : 'Xác nhận danh tính trước khi đăng ký khuôn mặt & Zalo';
+      const authSub = document.getElementById('auth-sub');
+      if (authSub) authSub.textContent = '';
       document.getElementById('auth-msg').textContent = '';
     }
 
@@ -353,12 +363,21 @@
         activeDeviceCode = (matchedDev || devices[0]).device_code;
 
         await ensureWebcamStream();
+        if (techView) {
+          techView = false;
+          toggleTechView();
+        }
+        await updateOfflineBadge();
+        flushOfflineQueue();
+        sendHeartbeat();
         setIdleStatus();
         setInterval(() => {
           if (mode === 'scan' && autoScan && !scanning && !document.hidden && Date.now() >= cooldownUntil) {
             scanOnce(false);
           }
         }, 2200);
+        setInterval(flushOfflineQueue, 5000);
+        setInterval(sendHeartbeat, 60000);
       } catch (err) {
         setIdleStatus('Không mở được camera: ' + err.message);
       }
@@ -400,25 +419,175 @@
       ctx.stroke();
     }
 
-    async function scanOnce(isManual) {
+    const OFFLINE_DB_NAME = 'gst_kiosk_db';
+    const OFFLINE_STORE_NAME = 'offline_scans';
+    let flushingOffline = false;
+
+    function openQueueDb() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) { reject(new Error('No IndexedDB')); return; }
+        const req = indexedDB.open(OFFLINE_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(OFFLINE_STORE_NAME)) {
+            db.createObjectStore(OFFLINE_STORE_NAME, { keyPath: 'client_event_id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function getOfflineQueue() {
+      try {
+        const db = await openQueueDb();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(OFFLINE_STORE_NAME, 'readonly');
+          const req = tx.objectStore(OFFLINE_STORE_NAME).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+        });
+      } catch {
+        return [];
+      }
+    }
+
+    async function enqueueOfflineScan(item) {
+      const db = await openQueueDb();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(OFFLINE_STORE_NAME, 'readwrite');
+        const store = tx.objectStore(OFFLINE_STORE_NAME);
+        store.put(item);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      await updateOfflineBadge();
+    }
+
+    async function removeOfflineScan(clientEventId) {
+      const db = await openQueueDb();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(OFFLINE_STORE_NAME, 'readwrite');
+        tx.objectStore(OFFLINE_STORE_NAME).delete(clientEventId);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function updateOfflineBadge() {
+      const q = await getOfflineQueue();
+      const el = document.getElementById('offline-queue-badge');
+      if (!el) return;
+      el.textContent = `⏳ Chờ đồng bộ: ${q.length}`;
+      el.classList.toggle('hidden', q.length === 0);
+    }
+
+    async function sendHeartbeat() {
+      if (!activeDeviceCode || !navigator.onLine) return;
+      try {
+        await fetch('/api/v1/attendance/heartbeat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ device_code: activeDeviceCode })
+        });
+      } catch { /* ignore transient offline errors */ }
+    }
+
+    function showTwinVerify() {
+      const box = document.getElementById('twin-verify-box');
+      if (box) {
+        box.classList.remove('hidden');
+        const inp = document.getElementById('twin-emp-code');
+        if (inp) inp.focus();
+      }
+    }
+
+    function hideTwinVerify() {
+      const box = document.getElementById('twin-verify-box');
+      if (box) box.classList.add('hidden');
+    }
+
+    async function submitTwinVerify() {
+      const inp = document.getElementById('twin-emp-code');
+      const code = (inp ? inp.value : '').trim();
+      if (!code || scanning) return;
+      await scanOnce(true, code);
+    }
+
+    async function flushOfflineQueue() {
+      if (flushingOffline || !navigator.onLine) return;
+      const q = await getOfflineQueue();
+      if (!q.length) return;
+      flushingOffline = true;
+      let synced = 0;
+      for (let i = 0; i < q.length; i++) {
+        try {
+          const r = await fetch('/api/v1/attendance/camera-frame', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(q[i]),
+          });
+          if (r.ok || r.status < 500) {
+            await removeOfflineScan(q[i].client_event_id);
+            synced++;
+          }
+        } catch {
+          break;
+        }
+      }
+      await updateOfflineBadge();
+      flushingOffline = false;
+      if (synced > 0 && mode === 'scan') {
+        const box = document.getElementById('kiosk-status');
+        box.className = 'anim-pop px-5 py-2.5 rounded-full bg-emerald-600/95 text-white text-sm font-semibold shadow-lg backdrop-blur-md';
+        box.textContent = `✓ Đã đồng bộ ${synced} lượt quét offline`;
+        setTimeout(() => { if (mode === 'scan' && !scanning) setIdleStatus(); }, 2500);
+      }
+    }
+
+    window.addEventListener('online', () => { sendHeartbeat(); flushOfflineQueue(); });
+
+    async function scanOnce(isManual, overrideEmployeeCode = null) {
       const video = document.getElementById('kiosk-video');
       const dev = activeDeviceCode;
       if (!video.srcObject || !video.videoWidth || !dev) return;
       scanning = true;
       const manualBtn = document.getElementById('btn-manual-scan');
-      if (isManual) manualBtn.disabled = true;
+      if (isManual && manualBtn) manualBtn.disabled = true;
+
+      let prevB64 = null;
+      let currB64 = null;
+      const clientEventId = 'cam-' + (crypto.randomUUID ? crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(16).slice(2)));
+      const deviceTimeIso = new Date().toISOString();
 
       try {
-        const prevB64 = grabFrameB64(video);
+        prevB64 = grabFrameB64(video);
         await new Promise(r => setTimeout(r, 350));
-        const currB64 = grabFrameB64(video);
+        currB64 = grabFrameB64(video);
         const res = await fetch('/api/v1/attendance/camera-frame', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ device_code: dev, image_b64: currB64, prev_image_b64: prevB64 })
+          body: JSON.stringify({
+            device_code: dev,
+            image_b64: currB64,
+            prev_image_b64: prevB64,
+            client_event_id: clientEventId,
+            device_time: deviceTimeIso,
+            is_offline_sync: false,
+            employee_code: overrideEmployeeCode || null
+          })
         });
         const data = await res.json();
         const statusBox = document.getElementById('kiosk-status');
+        if (techView && res.ok) {
+          const m = typeof data.match_confidence === 'number' ? data.match_confidence.toFixed(3) : '---';
+          const l = typeof data.liveness_score === 'number' ? data.liveness_score.toFixed(3) : '---';
+          const mg = typeof data.score_margin === 'number' ? data.score_margin.toFixed(3) : 'N/A';
+          const ms = data.processing_ms ?? '---';
+          document.getElementById('tech-metrics-body').innerHTML =
+            `Match: <b class="text-emerald-400">${m}</b> · Margin(T1-T2): <b>${mg}</b><br>` +
+            `Liveness: <b class="${data.is_live_human ? 'text-emerald-400' : 'text-rose-400'}">${l}</b> · Latency: <b>${ms} ms</b>`;
+        }
 
         if (!res.ok) {
           drawBox('kiosk-video', 'kiosk-overlay', null);
@@ -432,27 +601,65 @@
         }
 
         if (data.accepted) {
-          drawBox('kiosk-video', 'kiosk-overlay', data.face_box, '#10b981');
+          hideTwinVerify();
+          const twinInp = document.getElementById('twin-emp-code');
+          if (twinInp) twinInp.value = '';
+          const pStatus = data.punctuality_status || 'on_time';
+          const pLabel = data.punctuality_label || 'Đúng giờ';
+          const isLateOrOff = pStatus !== 'on_time';
+          drawBox('kiosk-video', 'kiosk-overlay', data.face_box, isLateOrOff ? '#f59e0b' : '#10b981');
           const firstTime = data.first_scan_today
             ? new Date(data.first_scan_today).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
             : new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-          statusBox.className = 'px-6 py-3 rounded-full bg-emerald-500/95 text-white text-sm sm:text-base font-bold shadow-xl shadow-emerald-900/30 backdrop-blur-md flex items-center gap-2.5';
+          statusBox.className = isLateOrOff
+            ? 'px-6 py-3 rounded-full bg-amber-500/95 text-white text-sm sm:text-base font-bold shadow-xl shadow-amber-900/30 backdrop-blur-md flex items-center gap-2.5'
+            : 'px-6 py-3 rounded-full bg-emerald-500/95 text-white text-sm sm:text-base font-bold shadow-xl shadow-emerald-900/30 backdrop-blur-md flex items-center gap-2.5';
           statusBox.classList.remove('anim-pop');
           void statusBox.offsetWidth;
           statusBox.classList.add('anim-pop');
-          statusBox.innerHTML = `<span class="w-6 h-6 rounded-full bg-white text-emerald-600 flex items-center justify-center text-sm shrink-0">✓</span><span>Đã chấm công · ${data.employee_name} · ${firstTime}</span>`;
+          const iconHtml = isLateOrOff
+            ? '<span class="w-6 h-6 rounded-full bg-white text-amber-600 flex items-center justify-center text-sm shrink-0">!</span>'
+            : '<span class="w-6 h-6 rounded-full bg-white text-emerald-600 flex items-center justify-center text-sm shrink-0">✓</span>';
+          statusBox.innerHTML = `${iconHtml}<span>Đã chấm công · ${pLabel} · ${data.employee_name} · ${firstTime}</span>`;
           cooldownUntil = Date.now() + 3000;
           setTimeout(() => { if (mode === 'scan' && !scanning) { drawBox('kiosk-video', 'kiosk-overlay', null); setIdleStatus(); } }, 2900);
         } else {
           drawBox('kiosk-video', 'kiosk-overlay', data.face_box, '#f97316');
-          statusBox.className = 'anim-pop px-5 py-2.5 rounded-full bg-rose-600/95 text-white text-sm font-semibold shadow-xl backdrop-blur-md flex items-center gap-2';
-          statusBox.innerHTML = `<span>!</span><span>${data.reason === 'spoof_suspected' ? 'Nghi ngờ ảnh giả' : 'Chưa nhận diện'}</span>`;
+          let reasonVi = 'Chưa nhận diện';
+          if (data.liveness_gray_zone) {
+            reasonVi = 'Vui lòng nhích đầu nhẹ';
+            statusBox.className = 'anim-pop px-5 py-2.5 rounded-full bg-amber-500/95 text-white text-sm font-semibold shadow-xl backdrop-blur-md flex items-center gap-2';
+          } else {
+            statusBox.className = 'anim-pop px-5 py-2.5 rounded-full bg-rose-600/95 text-white text-sm font-semibold shadow-xl backdrop-blur-md flex items-center gap-2';
+            if (data.reason === 'spoof_suspected') reasonVi = 'Nghi ngờ ảnh giả';
+            else if (data.reason === 'ambiguous_match') {
+              reasonVi = 'Khớp sát điểm (Vui lòng nhập mã NV ở góc trên)';
+              showTwinVerify();
+            }
+          }
+          statusBox.innerHTML = `<span>!</span><span>${reasonVi}</span>`;
           cooldownUntil = Date.now() + 2000;
           setTimeout(() => { if (mode === 'scan' && !scanning) { drawBox('kiosk-video', 'kiosk-overlay', null); setIdleStatus(); } }, 1900);
         }
+      } catch (err) {
+        if (currB64) {
+          await enqueueOfflineScan({
+            device_code: dev,
+            image_b64: currB64,
+            prev_image_b64: prevB64,
+            client_event_id: clientEventId,
+            device_time: deviceTimeIso,
+            is_offline_sync: true
+          });
+          const q = await getOfflineQueue();
+          const statusBox = document.getElementById('kiosk-status');
+          statusBox.className = 'anim-pop px-5 py-2.5 rounded-full bg-amber-500/95 text-white text-sm font-semibold shadow-lg backdrop-blur-md';
+          statusBox.textContent = `⚠ Mất mạng — Đã lưu cục bộ (${q.length} lượt chờ đồng bộ)`;
+          cooldownUntil = Date.now() + 3000;
+        }
       } finally {
         scanning = false;
-        if (isManual) manualBtn.disabled = false;
+        if (isManual && manualBtn) manualBtn.disabled = false;
       }
     }
 
@@ -555,18 +762,23 @@
       if (!video.videoWidth) { msg.textContent = 'Camera chưa sẵn sàng, đợi 1 giây rồi thử lại.'; return; }
       const btn = document.getElementById('btn-capture-face');
       btn.disabled = true;
-      btn.textContent = 'Đang mã hóa khuôn mặt...';
       try {
-        const imgB64 = grabFrameB64(video);
+        const frames = [];
+        for (let idx = 1; idx <= 3; idx++) {
+          btn.textContent = `Đang chụp mẫu ${idx}/3...`;
+          frames.push(grabFrameB64(video));
+          if (idx < 3) await new Promise(r => setTimeout(r, 300));
+        }
+        btn.textContent = 'Đang tính Centroid khuôn mặt...';
         const res = await fetch('/api/v1/onboarding/register-face-image', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + regToken },
-          body: JSON.stringify({ image_b64: imgB64 })
+          body: JSON.stringify({ images_b64: frames })
         });
         const data = await res.json();
         if (res.ok) {
           drawBox('reg-video', 'reg-overlay', data.face_box, '#10b981');
-          msg.textContent = `✅ Đã lưu khuôn mặt (${data.vector_dim}D)! Đang chuyển sang Bước 3...`;
+          msg.textContent = `✅ Đã lưu Centroid khuôn mặt (${data.vector_dim}D)! Đang chuyển sang Bước 3...`;
           setTimeout(goStep3, 850);
         } else {
           msg.textContent = data.detail || 'Chụp mặt thất bại.';

@@ -15,7 +15,7 @@ CREATE TYPE user_role AS ENUM ('employee', 'manager', 'hr', 'admin');
 CREATE TYPE employment_status AS ENUM ('pending_hr', 'active', 'on_leave', 'resigned');
 CREATE TYPE zalo_link_status AS ENUM ('pending_hr', 'active', 'rejected', 'revoked');
 
-CREATE TYPE leave_category AS ENUM ('annual_leave', 'unpaid_leave', 'sick_leave', 'business_trip', 'compensatory', 'other');
+CREATE TYPE leave_category AS ENUM ('annual_leave', 'unpaid_leave', 'sick_leave', 'business_trip', 'personal_paid', 'personal_unpaid', 'compensatory', 'other');
 CREATE TYPE request_source AS ENUM ('zalo_bot', 'web_form', 'manager_on_behalf');
 CREATE TYPE leave_request_status AS ENUM (
     'pending_employee_confirm', -- Người khác gửi hộ, chờ người nghỉ xác nhận (Hình 4)
@@ -71,6 +71,7 @@ CREATE TABLE employees (
     status          employment_status NOT NULL DEFAULT 'active',
     joined_at       DATE NOT NULL DEFAULT CURRENT_DATE,
     resigned_at     DATE,
+    attendance_mode VARCHAR(32) NOT NULL DEFAULT 'face',
     password_hash   TEXT,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -162,13 +163,25 @@ CREATE TABLE shifts (
     start_time              TIME NOT NULL,
     end_time                TIME NOT NULL,
     crosses_midnight        BOOLEAN NOT NULL DEFAULT FALSE,
-    grace_late_minutes      SMALLINT NOT NULL DEFAULT 5 CHECK (grace_late_minutes >= 0),
-    grace_early_minutes     SMALLINT NOT NULL DEFAULT 5 CHECK (grace_early_minutes >= 0),
-    checkin_window_before_m SMALLINT NOT NULL DEFAULT 120, -- Mở cửa sổ quét trước giờ vào
-    checkout_window_after_m SMALLINT NOT NULL DEFAULT 240, -- Đóng khung ca sau giờ ra
+    grace_late_minutes      SMALLINT NOT NULL DEFAULT 10 CHECK (grace_late_minutes >= 0),
+    grace_early_minutes     SMALLINT NOT NULL DEFAULT 10 CHECK (grace_early_minutes >= 0),
+    checkin_window_before_m SMALLINT NOT NULL DEFAULT 60, -- Mở cửa sổ quét trước giờ vào
+    checkout_window_after_m SMALLINT NOT NULL DEFAULT 120, -- Đóng khung ca sau giờ ra
     work_units              NUMERIC(4,2) NOT NULL DEFAULT 1.00,
     is_night_shift          BOOLEAN NOT NULL DEFAULT FALSE,
     is_active               BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+-- Cấu hình tham số vận hành Quy chế động (KHÔNG hard-code)
+CREATE TABLE system_policies (
+    key             VARCHAR(64) PRIMARY KEY,
+    value_json      JSONB NOT NULL DEFAULT '{}'::jsonb,
+    value_type      VARCHAR(16) NOT NULL DEFAULT 'string',
+    group_name      VARCHAR(64) NOT NULL DEFAULT 'Chung',
+    label           VARCHAR(180) NOT NULL,
+    unit            VARCHAR(48),
+    updated_by      UUID REFERENCES employees(id) ON DELETE SET NULL,
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- Lịch ngày lễ / ngày nghỉ công ty
@@ -209,6 +222,8 @@ CREATE TABLE leave_balances (
     year            SMALLINT NOT NULL,
     month           SMALLINT NOT NULL CHECK (month BETWEEN 1 AND 12),
     total_days      NUMERIC(6,2) NOT NULL DEFAULT 0 CHECK (total_days >= 0),
+    carried_over_days NUMERIC(6,2) NOT NULL DEFAULT 0 CHECK (carried_over_days >= 0),
+    carryover_expires_at DATE,
     held_days       NUMERIC(6,2) NOT NULL DEFAULT 0 CHECK (held_days >= 0),
     used_days       NUMERIC(6,2) NOT NULL DEFAULT 0 CHECK (used_days >= 0),
     version         INT NOT NULL DEFAULT 1, -- Optimistic lock bổ sung cho SELECT FOR UPDATE
@@ -255,7 +270,12 @@ CREATE TABLE stranger_alerts (
     reason          VARCHAR(64) NOT NULL, -- 'unknown_face' | 'spoof_suspected'
     snapshot_path   TEXT,                 -- Đường dẫn ảnh tạm (xóa khi quá purge_at)
     purge_at        TIMESTAMPTZ NOT NULL,
-    purged_at       TIMESTAMPTZ
+    purged_at       TIMESTAMPTZ,
+    resolved_status VARCHAR(24),          -- NULL | 'accepted' | 'dismissed'
+    resolved_employee_id UUID REFERENCES employees(id) ON DELETE SET NULL,
+    resolved_by     UUID REFERENCES employees(id) ON DELETE SET NULL,
+    resolved_at     TIMESTAMPTZ,
+    resolution_note TEXT
 );
 
 -- HR sửa công tay khi camera lỗi (bắt buộc có lý do & audit log)
@@ -328,6 +348,11 @@ CREATE TABLE leave_requests (
     is_late_submission      BOOLEAN NOT NULL DEFAULT FALSE,
     is_urgent               BOOLEAN NOT NULL DEFAULT FALSE,
     requires_verification   BOOLEAN NOT NULL DEFAULT FALSE,
+    requires_two_level      BOOLEAN NOT NULL DEFAULT FALSE,
+    advance_notice_violated BOOLEAN NOT NULL DEFAULT FALSE,
+    doc_status              VARCHAR(24) NOT NULL DEFAULT 'not_required',
+    doc_due_at              TIMESTAMPTZ,
+    doc_reference           TEXT,
     status                  leave_request_status NOT NULL,
 
     -- Theo dõi giữ chỗ quỹ phép trên chính đơn này để hoàn quỹ chính xác
@@ -361,6 +386,7 @@ CREATE TABLE approval_tasks (
     reminded_count      SMALLINT NOT NULL DEFAULT 0 CHECK (reminded_count >= 0),
     last_reminded_at    TIMESTAMPTZ,
     escalation_level    SMALLINT NOT NULL DEFAULT 0,
+    escalated_to_hr     BOOLEAN NOT NULL DEFAULT FALSE,
     acted_by            UUID REFERENCES employees(id) ON DELETE SET NULL,
     acted_at            TIMESTAMPTZ,
     decision_reason     TEXT,
@@ -401,6 +427,7 @@ CREATE TABLE shift_reconciliations (
     late_minutes        INT NOT NULL DEFAULT 0,
     early_leave_minutes INT NOT NULL DEFAULT 0,
     explanation_due_at  TIMESTAMPTZ, -- Hạn bổ sung đơn cho trạng thái 'pending_explanation'
+    explanation_text    TEXT,
     reconciled_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
 
     UNIQUE (employee_id, work_date, shift_id)
@@ -415,6 +442,7 @@ CREATE TABLE period_adjustment_entries (
     leave_request_id    UUID REFERENCES leave_requests(id) ON DELETE SET NULL,
     delta_work_units    NUMERIC(5,2) NOT NULL, -- Số công cộng/trừ
     reason              TEXT NOT NULL,
+    settlement_required BOOLEAN NOT NULL DEFAULT FALSE, -- Đánh dấu thanh lý cuối kỳ cho NV đã nghỉ
     created_by          UUID NOT NULL REFERENCES employees(id),
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK (source_period_id <> target_period_id)

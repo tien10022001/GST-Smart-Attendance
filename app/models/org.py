@@ -1,7 +1,10 @@
 import uuid
 from datetime import date, datetime
 
+from typing import Any
+
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     Date,
@@ -56,6 +59,7 @@ class Employee(Base):
         default=UserRole.EMPLOYEE,
         nullable=False,
     )
+    roles_json: Mapped[list[str] | None] = mapped_column(JSON)
     status: Mapped[EmploymentStatus] = mapped_column(
         Enum(EmploymentStatus, values_callable=lambda e: [m.value for m in e]),
         default=EmploymentStatus.ACTIVE,
@@ -63,6 +67,12 @@ class Employee(Base):
     )
     joined_at: Mapped[date] = mapped_column(Date, default=date.today, nullable=False)
     resigned_at: Mapped[date | None] = mapped_column(Date)
+    role_title: Mapped[str | None] = mapped_column(String(120))
+    attendance_mode: Mapped[str] = mapped_column(String(32), default="face", nullable=False)
+    discipline_exempt: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    exempt_reason: Mapped[str | None] = mapped_column(Text)
+    exempt_attendance: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_system_account: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     password_hash: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
@@ -171,3 +181,35 @@ class ZaloLink(Base):
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class SystemPolicy(Base):
+    __tablename__ = "system_policies"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    value_type: Mapped[str] = mapped_column(String(16), default="string", nullable=False)
+    group_name: Mapped[str] = mapped_column(String(64), default="Chung", nullable=False)
+    label: Mapped[str] = mapped_column(String(180), nullable=False)
+    unit: Mapped[str | None] = mapped_column(String(48))
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("employees.id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class Announcement(Base):
+    __tablename__ = "announcements"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    event_date: Mapped[date | None] = mapped_column(Date)
+    target_department_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("departments.id", ondelete="SET NULL")
+    )
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("employees.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )

@@ -1,9 +1,10 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
+import inspect
 import re
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -101,7 +102,7 @@ def _infer_total_days(payload: dict) -> Decimal:
 
 
 @router.post("/webhook")
-async def zalo_webhook(request: Request, db: Session = Depends(get_db)):
+async def zalo_webhook(request: Request, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     """
     Webhook thật cho Zalo Bot Platform (bot-api.zaloplatforms.com) & Zalo OA v3 + Gemini AI.
     """
@@ -151,7 +152,30 @@ async def zalo_webhook(request: Request, db: Session = Depends(get_db)):
 
     clean_text = _strip_bot_mention(body.raw_text)
 
-    # Nhánh xin nghỉ bằng ngôn ngữ tự nhiên với Gemini LLM thật (Luồng 3 -> 4)
+    from app.services.zalo_bot_service import _get_employee_profile
+    from app.models.org import ZaloLink
+    from app.core.enums import ZaloLinkStatus
+
+    active_link = db.scalar(
+        select(ZaloLink).where(ZaloLink.zalo_user_id == body.zalo_user_id, ZaloLink.status == ZaloLinkStatus.ACTIVE)
+    )
+    emp_ctx = (
+        _get_employee_profile(db, active_link.employee_id, datetime.now(timezone.utc))
+        if active_link
+        else None
+    )
+
+    def _run_llm(text: str, prev: dict) -> dict:
+        fn = extract_leave_intent_with_gemini
+        params = inspect.signature(fn).parameters
+        kw = {}
+        if "db" in params:
+            kw["db"] = db
+        if "employee_context" in params and emp_ctx:
+            kw["employee_context"] = emp_ctx
+        return fn(text, prev, **kw)
+
+    # Nhánh xin nghỉ & tư vấn tự nhiên bằng ngôn ngữ tự nhiên với Gemini LLM thật (Luồng 3 -> 4)
     result = process_zalo_group_message(
         db,
         zalo_msg_id=body.zalo_msg_id,
@@ -159,7 +183,8 @@ async def zalo_webhook(request: Request, db: Session = Depends(get_db)):
         group_id=body.group_id or "direct",
         raw_text=clean_text,
         is_bot_tagged=body.is_bot_tagged,
-        llm_extractor=extract_leave_intent_with_gemini,
+        llm_extractor=_run_llm,
+        is_group_chat=body.is_group_chat,
     )
 
     if result.get("action") == "ready_for_leave_creation":
@@ -206,6 +231,18 @@ async def zalo_webhook(request: Request, db: Session = Depends(get_db)):
         except DomainError as exc:
             result["action"] = "leave_creation_rejected"
             result["reply_text"] = f"⚠️ Không thể tạo đơn: {exc}"
+    elif result.get("action") == "ready_for_leave_cancel":
+        try:
+            cancelled = leave_service.cancel_leave_request(
+                db,
+                request_id=uuid.UUID(result["request_id"]),
+                actor_id=result["employee_id"],
+                reason="Hủy qua Zalo Bot",
+            )
+            result["reply_text"] = f"✅ Đã hủy đơn {cancelled.request_code} và hoàn quỹ phép tự động."
+        except DomainError as exc:
+            result["action"] = "leave_cancel_rejected"
+            result["reply_text"] = f"⚠️ Không thể hủy đơn: {exc}"
     elif result.get("action") == "fallback_web":
         result["reply_text"] = (
             f"{result.get('reply_text', '')} Link form web: {settings.web_portal_base_url}/"
@@ -215,5 +252,10 @@ async def zalo_webhook(request: Request, db: Session = Depends(get_db)):
 
     reply_text = result.get("reply_text")
     if reply_text:
-        result["zalo_delivery"] = send_zalo_reply(target_id=reply_target, text=reply_text, is_group=body.is_group_chat)
+        is_live_platform = isinstance(raw_json, dict) and ("message" in raw_json or "result" in raw_json)
+        if is_live_platform:
+            background_tasks.add_task(send_zalo_reply, target_id=reply_target, text=reply_text, is_group=body.is_group_chat)
+            result["zalo_delivery"] = {"queued": True}
+        else:
+            result["zalo_delivery"] = send_zalo_reply(target_id=reply_target, text=reply_text, is_group=body.is_group_chat)
     return result

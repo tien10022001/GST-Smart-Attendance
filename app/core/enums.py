@@ -5,6 +5,7 @@ class UserRole(str, Enum):
     EMPLOYEE = "employee"
     MANAGER = "manager"
     HR = "hr"
+    DIRECTOR = "director"
     ADMIN = "admin"
 
 
@@ -27,6 +28,8 @@ class LeaveCategory(str, Enum):
     UNPAID_LEAVE = "unpaid_leave"
     SICK_LEAVE = "sick_leave"
     BUSINESS_TRIP = "business_trip"
+    PERSONAL_PAID = "personal_paid"
+    PERSONAL_UNPAID = "personal_unpaid"
     COMPENSATORY = "compensatory"
     OTHER = "other"
 

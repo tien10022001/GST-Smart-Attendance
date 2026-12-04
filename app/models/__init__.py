@@ -1,12 +1,21 @@
-from app.models.attendance import Device, ManualAttendanceLog, RawScanLog, StrangerAlert
+from app.models.attendance import (
+    AttendanceExplanation,
+    Device,
+    ManualAttendanceLog,
+    OvertimeRequest,
+    RawScanLog,
+    StrangerAlert,
+)
 from app.models.leave import ApprovalTask, BotSession, LeaveRequest, ZaloInboundMessage
 from app.models.org import (
+    Announcement,
     ApprovalChain,
     BiometricConsent,
     Delegation,
     Department,
     Employee,
     FaceVector,
+    SystemPolicy,
     ZaloLink,
     ZaloLinkToken,
 )
@@ -14,8 +23,10 @@ from app.models.payroll import AuditLog, PayrollPeriod, PeriodAdjustmentEntry, S
 from app.models.shift import EmployeeSchedule, HolidayCalendar, LeaveBalance, LeaveType, Shift
 
 __all__ = [
+    "Announcement",
     "ApprovalChain",
     "ApprovalTask",
+    "AttendanceExplanation",
     "AuditLog",
     "BiometricConsent",
     "BotSession",
@@ -30,12 +41,14 @@ __all__ = [
     "LeaveRequest",
     "LeaveType",
     "ManualAttendanceLog",
+    "OvertimeRequest",
     "PayrollPeriod",
     "PeriodAdjustmentEntry",
     "RawScanLog",
     "Shift",
     "ShiftReconciliation",
     "StrangerAlert",
+    "SystemPolicy",
     "ZaloInboundMessage",
     "ZaloLink",
     "ZaloLinkToken",

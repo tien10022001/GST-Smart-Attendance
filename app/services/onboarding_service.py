@@ -76,17 +76,20 @@ def register_face_vector(
         existing.encrypted_vector = encrypted_vector
         existing.is_active = True
         db.flush()
-        return existing
+    else:
+        fv = FaceVector(
+            employee_id=employee_id,
+            encrypted_vector=encrypted_vector,
+            model_version=model_version,
+            is_active=True,
+        )
+        db.add(fv)
+        db.flush()
+        existing = fv
+    from app.services.cv_service import invalidate_vector_cache
 
-    fv = FaceVector(
-        employee_id=employee_id,
-        encrypted_vector=encrypted_vector,
-        model_version=model_version,
-        is_active=True,
-    )
-    db.add(fv)
-    db.flush()
-    return fv
+    invalidate_vector_cache()
+    return existing
 
 
 def issue_zalo_link_token(db: Session, *, employee_id: uuid.UUID) -> tuple[str, datetime]:
@@ -101,10 +104,52 @@ def issue_zalo_link_token(db: Session, *, employee_id: uuid.UUID) -> tuple[str, 
         if not db.scalar(select(ZaloLinkToken).where(ZaloLinkToken.token_hash == token_hash)):
             break
 
-    expires_at = datetime.now(timezone.utc) + timedelta(minutes=settings.zalo_token_ttl_minutes)
+    from app.services import policy_service
+
+    ttl_m = policy_service.get_int(db, "zalo_token_ttl_minutes")
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=ttl_m)
     db.add(ZaloLinkToken(employee_id=employee_id, token_hash=token_hash, expires_at=expires_at))
     db.flush()
     return raw_token, expires_at
+
+
+def revoke_biometric_consent(
+    db: Session,
+    *,
+    employee_id: uuid.UUID,
+    actor_id: uuid.UUID,
+    reason: str | None = None,
+) -> dict:
+    """Điều 14.2 & 14.4: Nhân viên rút lại đồng ý sinh trắc học -> xóa ngay vector, chuyển chấm công thay thế."""
+    emp = db.get(Employee, employee_id)
+    if not emp or emp.status == EmploymentStatus.RESIGNED:
+        raise DomainError("Nhân viên không tồn tại hoặc đã nghỉ việc.")
+
+    now = datetime.now(timezone.utc)
+    active_consents = db.scalars(
+        select(BiometricConsent).where(BiometricConsent.employee_id == employee_id, BiometricConsent.revoked_at.is_(None))
+    ).all()
+    for c in active_consents:
+        c.revoked_at = now
+
+    deleted_vectors = db.execute(delete(FaceVector).where(FaceVector.employee_id == employee_id)).rowcount or 0
+    emp.attendance_mode = "alternative_pin"
+    db.flush()
+
+    from app.services.cv_service import invalidate_vector_cache
+
+    invalidate_vector_cache()
+    write_audit_log(
+        db,
+        actor_id=actor_id,
+        actor_type="hr" if actor_id != employee_id else "employee",
+        action="biometric_consent_revoked",
+        entity_type="employee",
+        entity_id=employee_id,
+        after_value={"attendance_mode": "alternative_pin", "deleted_vectors": deleted_vectors},
+        reason=reason or "Rút lại đồng ý dữ liệu khuôn mặt, chuyển chấm công thay thế",
+    )
+    return {"employee_id": employee_id, "attendance_mode": emp.attendance_mode, "deleted_vectors": deleted_vectors}
 
 
 def submit_zalo_link_token(
@@ -194,6 +239,8 @@ def hr_review_zalo_link(
             from app.services.leave_service import ensure_monthly_balance, get_balance_period
 
             emp.status = EmploymentStatus.ACTIVE
+            if emp.attendance_mode != "alternative_pin":
+                emp.attendance_mode = "face"
             if not emp.manager_id:
                 mgr = db.scalar(
                     select(Employee).where(Employee.role == UserRole.MANAGER, Employee.status == EmploymentStatus.ACTIVE)
@@ -267,6 +314,9 @@ def hr_reset_face_vectors(
         raise DomainError("Cần nhập lý do khi đặt lại khuôn mặt.")
     deleted = db.execute(delete(FaceVector).where(FaceVector.employee_id == employee_id)).rowcount or 0
     db.flush()
+    from app.services.cv_service import invalidate_vector_cache
+
+    invalidate_vector_cache()
     write_audit_log(
         db,
         actor_id=hr_id,
@@ -300,6 +350,9 @@ def resign_employee(
     emp.resigned_at = resigned_at or date.today()
 
     deleted_vectors = db.execute(delete(FaceVector).where(FaceVector.employee_id == employee_id)).rowcount or 0
+    from app.services.cv_service import invalidate_vector_cache
+
+    invalidate_vector_cache()
 
     active_links = db.scalars(
         select(ZaloLink).where(ZaloLink.employee_id == employee_id, ZaloLink.status == ZaloLinkStatus.ACTIVE)

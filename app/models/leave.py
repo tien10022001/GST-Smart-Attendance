@@ -99,6 +99,14 @@ class LeaveRequest(Base):
     is_late_submission: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_urgent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     requires_verification: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    requires_two_level: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    advance_notice_violated: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    handover_to: Mapped[str | None] = mapped_column(String(150))
+    clarification_note: Mapped[str | None] = mapped_column(Text)
+    sla_paused: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    doc_status: Mapped[str] = mapped_column(String(24), default="not_required", nullable=False)
+    doc_due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    doc_reference: Mapped[str | None] = mapped_column(Text)
     status: Mapped[LeaveRequestStatus] = mapped_column(
         Enum(LeaveRequestStatus, values_callable=lambda e: [m.value for m in e]), nullable=False
     )
@@ -139,6 +147,7 @@ class ApprovalTask(Base):
     reminded_count: Mapped[int] = mapped_column(SmallInteger, default=0, nullable=False)
     last_reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     escalation_level: Mapped[int] = mapped_column(SmallInteger, default=0, nullable=False)
+    escalated_to_hr: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     acted_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("employees.id", ondelete="SET NULL"))
     acted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     decision_reason: Mapped[str | None] = mapped_column(Text)

@@ -116,6 +116,9 @@
           <button onclick="showHrSub('audit')" data-hr-sub="audit" class="hr-sub-btn px-4 py-2 rounded-xl text-slate-600 hover:bg-orange-50 text-xs sm:text-sm font-medium transition">
             Cảnh báo &amp; Nhật ký
           </button>
+          <button id="hr-sub-btn-policies" onclick="showHrSub('policies'); loadPolicies();" data-hr-sub="policies" class="hidden hr-sub-btn px-4 py-2 rounded-xl text-slate-600 hover:bg-orange-50 text-xs sm:text-sm font-medium transition">
+            Cấu hình Quy chế
+          </button>
         </div>
 
         <!-- HR SUB-TAB 1: CẦN XỬ LÝ NGAY (ZALO + ĐƠN NGHỈ + NV MỚI) -->
@@ -148,7 +151,10 @@
                 <h2 class="font-bold text-slate-900">Đơn xin nghỉ từ Zalo Bot &amp; Web</h2>
                 <p class="text-xs text-slate-500">Xác nhận hoặc từ chối trực tiếp đơn xin nghỉ gửi về hệ thống.</p>
               </div>
-              <button onclick="loadHrLeaves()" class="text-xs font-medium text-orange-600 hover:underline">↻ Làm mới</button>
+              <div class="flex items-center gap-3">
+                <button onclick="runOverdueCheck()" class="px-3 py-1 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded-xl text-xs font-semibold">⏱ Kiểm tra quá hạn SLA</button>
+                <button onclick="loadHrLeaves()" class="text-xs font-medium text-orange-600 hover:underline">↻ Làm mới</button>
+              </div>
             </div>
             <table class="w-full text-sm text-left border-collapse">
               <thead>
@@ -171,6 +177,10 @@
                 <button onclick="document.getElementById('new-emp-form').classList.toggle('hidden')"
                   class="px-3.5 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-semibold shadow-sm transition">
                   + Thêm nhân viên
+                </button>
+                <button onclick="document.getElementById('hr-dept-bal-box').classList.toggle('hidden')"
+                  class="px-3.5 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-xl text-xs font-semibold transition">
+                  ⚙ Phòng ban &amp; Quỹ phép
                 </button>
                 <button onclick="loadHrEmployees()" class="px-3 py-1.5 bg-orange-50 text-orange-600 rounded-xl text-xs font-medium">↻ Làm mới</button>
               </div>
@@ -195,11 +205,38 @@
               </div>
             </div>
 
+            <div id="hr-dept-bal-box" class="hidden grid md:grid-cols-2 gap-4">
+              <div class="p-4 bg-orange-50/50 border border-orange-100 rounded-2xl space-y-2.5 text-xs">
+                <div class="font-bold text-slate-800 text-sm">Thêm phòng ban mới</div>
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="dept-code" placeholder="Mã phòng (VD: SALES)" class="bg-white border border-orange-200 rounded-xl px-3 py-2 outline-none" />
+                  <input id="dept-name" placeholder="Tên phòng ban" class="bg-white border border-orange-200 rounded-xl px-3 py-2 outline-none" />
+                </div>
+                <button onclick="createDepartment()" class="px-3.5 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-semibold">Lưu phòng ban</button>
+              </div>
+              <div class="p-4 bg-orange-50/50 border border-orange-100 rounded-2xl space-y-2.5 text-xs">
+                <div class="font-bold text-slate-800 text-sm">Cấp / Điều chỉnh quỹ phép tháng</div>
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  <select id="lb-emp" class="sm:col-span-2 bg-white border border-orange-200 rounded-xl px-2.5 py-2 outline-none"></select>
+                  <select id="lb-type" class="bg-white border border-orange-200 rounded-xl px-2.5 py-2 outline-none">
+                    <option value="AL">Phép năm (AL)</option>
+                    <option value="PR">Nghỉ riêng hưởng lương (PR)</option>
+                  </select>
+                  <input id="lb-month" type="number" min="1" max="12" class="bg-white border border-orange-200 rounded-xl px-2.5 py-2 outline-none" placeholder="Tháng" />
+                  <input id="lb-days" type="number" step="0.5" value="1" class="bg-white border border-orange-200 rounded-xl px-2.5 py-2 outline-none" placeholder="Số ngày" />
+                </div>
+                <div class="flex items-center gap-2">
+                  <input id="lb-year" type="number" class="w-24 bg-white border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none" />
+                  <button onclick="upsertLeaveBalance()" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold">Cập nhật quỹ phép</button>
+                </div>
+              </div>
+            </div>
+
             <table class="w-full text-sm text-left border-collapse">
               <thead>
                 <tr class="border-b border-orange-100 bg-orange-50/70 text-slate-600 text-xs uppercase">
                   <th class="p-2.5">Mã NV</th><th class="p-2.5">Họ tên</th><th class="p-2.5">Vai trò</th>
-                  <th class="p-2.5">Khuôn mặt</th><th class="p-2.5">Zalo</th><th class="p-2.5">Trạng thái</th><th class="p-2.5">Thao tác</th>
+                  <th class="p-2.5">Quản lý trực tiếp</th><th class="p-2.5">Khuôn mặt</th><th class="p-2.5">Zalo</th><th class="p-2.5">Trạng thái</th><th class="p-2.5">Thao tác</th>
                 </tr>
               </thead>
               <tbody id="hr-emp-body"></tbody>
@@ -237,39 +274,156 @@
                 <button onclick="loadDashboard()" class="px-3.5 py-1.5 bg-slate-800 text-white rounded-xl text-xs font-semibold">Lọc</button>
                 <button onclick="runReconcileAll()" class="px-3.5 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-semibold">Đối chiếu ngày này</button>
               </div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <select id="hr-period" class="bg-orange-50/50 border border-orange-200 rounded-xl px-3 py-1.5 text-sm outline-none"></select>
                 <button onclick="downloadCsv()" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold">Xuất Excel CSV</button>
+                <button onclick="lockSelectedPeriod()" class="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold">🔒 Khóa sổ kỳ công</button>
+                <button onclick="document.getElementById('hr-period-form').classList.toggle('hidden')" class="px-3 py-1.5 bg-orange-100 text-orange-700 rounded-xl text-xs font-semibold">+ Kỳ công</button>
+                <button onclick="document.getElementById('hr-manual-box').classList.toggle('hidden')" class="px-3 py-1.5 bg-amber-100 text-amber-800 rounded-xl text-xs font-semibold">+ Bổ sung công tay</button>
               </div>
+            </div>
+
+            <div id="hr-period-form" class="hidden p-3 bg-orange-50/60 border border-orange-100 rounded-2xl flex flex-wrap items-center gap-2 text-xs">
+              <input id="pp-code" placeholder="Mã kỳ (VD: 2026-12)" class="bg-white border border-orange-200 rounded-xl px-3 py-1.5 outline-none" />
+              <input id="pp-start" type="date" class="bg-white border border-orange-200 rounded-xl px-3 py-1.5 outline-none" />
+              <input id="pp-end" type="date" class="bg-white border border-orange-200 rounded-xl px-3 py-1.5 outline-none" />
+              <button onclick="createPayrollPeriod()" class="px-3.5 py-1.5 bg-emerald-600 text-white rounded-xl font-semibold">Tạo kỳ công</button>
+            </div>
+
+            <div id="hr-manual-box" class="hidden p-4 bg-amber-50/60 border border-amber-200 rounded-2xl space-y-2.5 text-xs">
+              <div class="font-bold text-amber-900">Bổ sung công tay (Thiếu quét hoặc ngoại lệ — ghi Audit Log &amp; Bút toán điều chỉnh nếu kỳ đã khóa)</div>
+              <div class="grid sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                <select id="man-emp" class="bg-white border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none"></select>
+                <input id="man-date" type="date" class="bg-white border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none" />
+                <select id="man-shift" class="bg-white border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none"></select>
+                <select id="man-type" class="bg-white border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none">
+                  <option value="check_in">Giờ vào (Check-in)</option>
+                  <option value="check_out">Giờ ra (Check-out)</option>
+                </select>
+                <input id="man-time" type="time" value="08:30" class="bg-white border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none" />
+                <input id="man-reason" placeholder="Lý do bổ sung..." class="bg-white border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none" />
+              </div>
+              <button onclick="submitManualPunch()" class="px-4 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-semibold">Ghi nhận công tay</button>
             </div>
 
             <table class="w-full text-sm text-left border-collapse">
               <thead>
                 <tr class="border-b border-orange-100 bg-orange-50/70 text-slate-600 text-xs uppercase">
                   <th class="p-2.5">Mã NV</th><th class="p-2.5">Họ tên</th><th class="p-2.5">Ngày</th>
-                  <th class="p-2.5">Trạng thái khung ca</th><th class="p-2.5">Công</th><th class="p-2.5">Muộn / Sớm</th>
+                  <th class="p-2.5">Trạng thái khung ca</th><th class="p-2.5">Công</th><th class="p-2.5">Muộn / Sớm</th><th class="p-2.5">Vì sao / Giải thích</th>
                 </tr>
               </thead>
               <tbody id="hr-table-body"></tbody>
             </table>
           </div>
+
+          <div class="bg-white p-5 rounded-3xl shadow-sm ring-1 ring-orange-100 space-y-3 overflow-x-auto">
+            <div class="flex justify-between items-center">
+              <div>
+                <h2 class="font-bold text-slate-900">Bút toán Điều chỉnh sau Chốt kỳ</h2>
+                <p class="text-xs text-slate-500">Các thay đổi công phát sinh khi kỳ công đã khóa được ghi nhận sang kỳ lương kế tiếp.</p>
+              </div>
+              <button onclick="loadPeriodAdjustments()" class="text-xs font-medium text-orange-600 hover:underline">↻ Làm mới</button>
+            </div>
+            <div id="hr-adjustments-list" class="space-y-2 text-xs"></div>
+          </div>
         </div>
 
         <!-- HR SUB-TAB 4: CẢNH BÁO & AUDIT LOG -->
-        <div id="hr-sub-audit" class="hr-sub-panel hidden grid md:grid-cols-2 gap-5 anim-fade">
-          <div class="bg-white p-5 rounded-3xl shadow-sm ring-1 ring-orange-100">
+        <div id="hr-sub-audit" class="hr-sub-panel hidden space-y-5 anim-fade">
+          <div class="bg-white p-5 rounded-3xl shadow-sm ring-1 ring-amber-200">
             <div class="flex justify-between items-center mb-3">
-              <h2 class="font-bold text-slate-900">Cảnh báo Người lạ / Giả mạo tại cổng</h2>
-              <button onclick="loadStrangers()" class="text-xs font-medium text-orange-600 hover:underline">↻ Làm mới</button>
+              <div>
+                <h2 class="font-bold text-slate-900">Cảnh báo Tuân thủ Quy chế (BHXH 14 ngày · Vắng KP · Chứng từ · 72h)</h2>
+                <p class="text-xs text-slate-500">Tổng hợp tự động theo ngưỡng cấu hình động tại tab Cấu hình Quy chế.</p>
+              </div>
+              <button onclick="loadComplianceAlerts()" class="text-xs font-medium text-orange-600 hover:underline">↻ Kiểm tra</button>
             </div>
-            <div id="stranger-list" class="text-xs space-y-1.5 max-h-72 overflow-auto"></div>
+            <div id="compliance-alerts-box" class="grid md:grid-cols-2 gap-3 text-xs"></div>
           </div>
-          <div class="bg-white p-5 rounded-3xl shadow-sm ring-1 ring-orange-100">
-            <div class="flex justify-between items-center mb-3">
-              <h2 class="font-bold text-slate-900">Nhật ký Kiểm toán Bất biến (Audit Logs)</h2>
-              <button onclick="loadAuditLogs()" class="text-xs font-medium text-orange-600 hover:underline">↻ Làm mới</button>
+
+          <div class="grid md:grid-cols-2 gap-5">
+            <div class="bg-white p-5 rounded-3xl shadow-sm ring-1 ring-orange-100">
+              <div class="flex justify-between items-center mb-3">
+                <div>
+                  <h2 class="font-bold text-slate-900">Hàng chờ bằng chứng (Quét lỗi / Ngược sáng / Người lạ)</h2>
+                  <p class="text-xs text-slate-500">HR xem ảnh và bấm 1 chạm để ghi nhận công hợp lệ nếu camera quét lỗi.</p>
+                </div>
+                <button onclick="loadStrangers(true)" class="text-xs font-medium text-orange-600 hover:underline">↻ Làm mới</button>
+              </div>
+              <div id="stranger-list" class="text-xs space-y-2.5 max-h-96 overflow-auto"></div>
             </div>
-            <div id="audit-list" class="text-xs space-y-1.5 max-h-72 overflow-auto font-mono"></div>
+            <div class="bg-white p-5 rounded-3xl shadow-sm ring-1 ring-orange-100">
+              <div class="flex justify-between items-center mb-3">
+                <h2 class="font-bold text-slate-900">Nhật ký Kiểm toán Bất biến (Audit Logs)</h2>
+                <button onclick="loadAuditLogs()" class="text-xs font-medium text-orange-600 hover:underline">↻ Làm mới</button>
+              </div>
+              <div id="audit-list" class="text-xs space-y-1.5 max-h-72 overflow-auto font-mono"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- HR SUB-TAB 5: CẤU HÌNH QUY CHẾ ĐỘNG (KHÔNG HARD-CODE) -->
+        <div id="hr-sub-policies" class="hr-sub-panel hidden space-y-4 anim-fade">
+          <div class="bg-white p-5 rounded-3xl shadow-sm ring-1 ring-orange-100 space-y-4">
+            <div class="flex flex-wrap justify-between items-center gap-3">
+              <div>
+                <h2 class="font-bold text-slate-900">Tham số Vận hành &amp; Quy chế Động</h2>
+                <p class="text-xs text-slate-500">Điều chỉnh trực tiếp Phụ lục Quy chế mà không cần sửa mã nguồn; mọi thay đổi được ghi Audit Log.</p>
+              </div>
+              <div class="flex gap-2">
+                <button onclick="loadPolicies()" class="px-3 py-1.5 bg-orange-50 text-orange-600 rounded-xl text-xs font-medium">↻ Tải lại</button>
+                <button onclick="savePolicies()" class="px-4 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-semibold shadow-sm">Lưu thay đổi</button>
+              </div>
+            </div>
+            <div id="policy-form-container" class="space-y-4 text-xs"></div>
+          </div>
+
+          <!-- CẤU HÌNH HỆ THỐNG CỐT LÕI (CHỈ ADMIN - ĐIỀU 13) -->
+          <div class="grid md:grid-cols-2 gap-4 text-xs">
+            <div class="bg-white p-5 rounded-3xl shadow-sm ring-1 ring-orange-100 space-y-3">
+              <div class="font-bold text-sm text-slate-900">Ca làm việc (Shifts)</div>
+              <div id="adm-shifts-list" class="space-y-1.5 max-h-40 overflow-auto"></div>
+              <div class="grid grid-cols-2 gap-2 pt-2 border-t border-orange-50">
+                <input id="sh-code" placeholder="Mã ca (VD: HC)" class="bg-orange-50/50 border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none" />
+                <input id="sh-name" placeholder="Tên ca" class="bg-orange-50/50 border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none" />
+                <input id="sh-start" type="time" value="08:30" class="bg-orange-50/50 border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none" />
+                <input id="sh-end" type="time" value="17:30" class="bg-orange-50/50 border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none" />
+              </div>
+              <button onclick="createAdminShift()" class="px-3.5 py-1.5 bg-orange-500 text-white rounded-xl font-semibold">+ Thêm ca làm việc</button>
+            </div>
+
+            <div class="bg-white p-5 rounded-3xl shadow-sm ring-1 ring-orange-100 space-y-3">
+              <div class="font-bold text-sm text-slate-900">Lịch Nghỉ Lễ Công Ty</div>
+              <div id="adm-holidays-list" class="space-y-1.5 max-h-40 overflow-auto"></div>
+              <div class="grid grid-cols-3 gap-2 pt-2 border-t border-orange-50">
+                <input id="hol-date" type="date" class="bg-orange-50/50 border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none" />
+                <input id="hol-name" placeholder="Tên ngày lễ" class="col-span-2 bg-orange-50/50 border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none" />
+              </div>
+              <button onclick="createAdminHoliday()" class="px-3.5 py-1.5 bg-orange-500 text-white rounded-xl font-semibold">+ Thêm ngày lễ</button>
+            </div>
+
+            <div class="bg-white p-5 rounded-3xl shadow-sm ring-1 ring-orange-100 space-y-3">
+              <div class="font-bold text-sm text-slate-900">Thiết bị Kiosk / Camera</div>
+              <div id="adm-devices-list" class="space-y-1.5 max-h-40 overflow-auto"></div>
+              <div class="grid grid-cols-3 gap-2 pt-2 border-t border-orange-50">
+                <input id="dev-code" placeholder="Mã Kiosk" class="bg-orange-50/50 border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none" />
+                <input id="dev-name" placeholder="Tên hiển thị" class="bg-orange-50/50 border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none" />
+                <input id="dev-loc" placeholder="Vị trí lắp đặt" class="bg-orange-50/50 border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none" />
+              </div>
+              <button onclick="createAdminDevice()" class="px-3.5 py-1.5 bg-orange-500 text-white rounded-xl font-semibold">+ Thêm Kiosk</button>
+            </div>
+
+            <div class="bg-white p-5 rounded-3xl shadow-sm ring-1 ring-orange-100 space-y-3">
+              <div class="font-bold text-sm text-slate-900">Chuỗi duyệt tùy chỉnh (Theo phòng ban / NV)</div>
+              <div id="adm-chains-list" class="space-y-1.5 max-h-40 overflow-auto"></div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-orange-50">
+                <select id="ch-dept" class="bg-orange-50/50 border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none"></select>
+                <select id="ch-approver" class="col-span-2 bg-orange-50/50 border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none"></select>
+                <input id="ch-step" type="number" min="1" value="1" placeholder="Bước" class="bg-orange-50/50 border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none" />
+              </div>
+              <button onclick="createAdminChain()" class="px-3.5 py-1.5 bg-orange-500 text-white rounded-xl font-semibold">+ Thêm chuỗi duyệt</button>
+            </div>
           </div>
         </div>
       </section>
@@ -290,15 +444,36 @@
           <h3 class="font-bold text-base text-slate-900">Yêu cầu chờ HR xử lý khác (NV mới / Zalo / Chờ NV xác nhận)</h3>
           <div id="mgr-hr-extras-list" class="space-y-2 text-sm"></div>
         </div>
+
+        <div class="bg-white p-6 rounded-3xl shadow-sm ring-1 ring-orange-100 space-y-3">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <div>
+              <h3 class="font-bold text-base text-slate-900">Ủy quyền duyệt khi vắng mặt</h3>
+              <p class="text-xs text-slate-500">Bàn giao tạm quyền duyệt đơn cho quản lý / nhân sự khác trong thời gian công tác hoặc nghỉ phép.</p>
+            </div>
+            <button onclick="loadDelegations()" class="text-xs font-medium text-orange-600 hover:underline">↻ Làm mới</button>
+          </div>
+          <div class="grid sm:grid-cols-4 gap-2 text-xs">
+            <select id="del-delegatee" class="sm:col-span-2 bg-orange-50/50 border border-orange-200 rounded-xl px-3 py-2 outline-none"></select>
+            <input id="del-from" type="date" class="bg-orange-50/50 border border-orange-200 rounded-xl px-3 py-2 outline-none" />
+            <input id="del-to" type="date" class="bg-orange-50/50 border border-orange-200 rounded-xl px-3 py-2 outline-none" />
+          </div>
+          <button onclick="createDelegation()" class="px-4 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-semibold">Kích hoạt ủy quyền</button>
+          <div id="del-list" class="space-y-1.5 text-xs pt-2"></div>
+        </div>
       </section>
 
       <!-- ==================== MÀN HÌNH NHÂN VIÊN (CAM - TRẮNG DỄ DÙNG) ==================== -->
       <section id="tab-self" class="tab-panel hidden anim-fade space-y-5">
         <!-- Tóm tắt trạng thái cá nhân -->
         <div class="grid sm:grid-cols-3 gap-4">
-          <div class="bg-white p-4 rounded-2xl ring-1 ring-orange-100 shadow-sm">
-            <div class="text-xs text-slate-500">Khuôn mặt tại cổng</div>
+          <div class="bg-white p-4 rounded-2xl ring-1 ring-orange-100 shadow-sm space-y-1.5">
+            <div class="text-xs text-slate-500">Phương thức chấm công</div>
             <div id="face-status-badge" class="text-base font-bold text-slate-900 mt-1">---</div>
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              <button id="btn-alt-checkin" onclick="altCheckin()" class="px-2.5 py-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-[11px] font-semibold">Chấm công cổng nội bộ</button>
+              <button id="btn-revoke-bio" onclick="revokeMyConsent()" class="hidden px-2.5 py-1 bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 rounded-lg text-[11px]">Rút đồng ý khuôn mặt</button>
+            </div>
           </div>
           <div class="bg-white p-4 rounded-2xl ring-1 ring-orange-100 shadow-sm">
             <div class="text-xs text-slate-500">Tài khoản Zalo</div>
@@ -319,6 +494,13 @@
             <div class="bg-white p-5 rounded-3xl shadow-sm ring-1 ring-orange-100 space-y-3.5">
               <h2 class="font-bold text-slate-900">Gửi đơn xin nghỉ</h2>
 
+              <div id="lf-onbehalf-wrap" class="hidden">
+                <label class="text-xs text-slate-600">Người nghỉ (Chọn nhân viên để Tạo đơn hộ)</label>
+                <select id="lf-for-emp" class="mt-1 w-full bg-orange-50/50 border border-orange-200 rounded-xl px-3 py-2 text-sm outline-none focus:border-orange-500">
+                  <option value="">-- Chính tôi --</option>
+                </select>
+              </div>
+
               <!-- Chọn nhanh theo ngày + buổi cho dễ dùng -->
               <div class="grid grid-cols-2 gap-3 text-sm">
                 <div>
@@ -333,19 +515,19 @@
               </div>
 
               <div class="flex gap-2 text-xs">
-                <button type="button" onclick="setLeavePreset('morning', 0.5)" class="flex-1 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 font-medium transition">Buổi sáng (0.5d)</button>
-                <button type="button" onclick="setLeavePreset('afternoon', 0.5)" class="flex-1 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 font-medium transition">Buổi chiều (0.5d)</button>
-                <button type="button" onclick="setLeavePreset('full', 1.0)" class="flex-1 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 font-medium transition">Cả ngày (1d)</button>
+                <button type="button" data-part="morning" onclick="setLeavePreset('morning', 0.5)" class="lf-part-btn flex-1 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 font-medium transition">Buổi sáng (0.5d)</button>
+                <button type="button" data-part="afternoon" onclick="setLeavePreset('afternoon', 0.5)" class="lf-part-btn flex-1 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 font-medium transition">Buổi chiều (0.5d)</button>
+                <button type="button" data-part="full" onclick="setLeavePreset('full', 1.0)" class="lf-part-btn flex-1 py-1.5 rounded-xl bg-orange-500 text-white font-semibold transition">Cả ngày (1d)</button>
               </div>
 
               <div class="grid grid-cols-2 gap-3 text-xs">
                 <div>
                   <label class="text-slate-500">Bắt đầu</label>
-                  <input id="lf-start" type="datetime-local" class="mt-1 w-full bg-orange-50/40 border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none" />
+                  <input id="lf-start" type="datetime-local" onchange="recalcLeaveDays(true)" class="mt-1 w-full bg-orange-50/40 border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none" />
                 </div>
                 <div>
                   <label class="text-slate-500">Kết thúc</label>
-                  <input id="lf-end" type="datetime-local" class="mt-1 w-full bg-orange-50/40 border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none" />
+                  <input id="lf-end" type="datetime-local" onchange="recalcLeaveDays(true)" class="mt-1 w-full bg-orange-50/40 border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none" />
                 </div>
               </div>
 
@@ -358,6 +540,13 @@
                   <label class="text-xs text-slate-500">Lý do</label>
                   <input id="lf-reason" placeholder="Nhập lý do xin nghỉ..." class="mt-1 w-full bg-orange-50/40 border border-orange-200 rounded-xl px-3 py-2 outline-none focus:border-orange-500" />
                 </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3 text-xs items-center">
+                <label class="flex items-center gap-2 text-slate-700 font-medium">
+                  <input id="lf-urgent" type="checkbox" class="accent-orange-500 w-4 h-4" /> Nghỉ khẩn cấp / đột xuất
+                </label>
+                <input id="lf-docref" placeholder="Mã chứng từ đính kèm (nếu có)" class="bg-orange-50/40 border border-orange-200 rounded-xl px-2.5 py-1.5 outline-none focus:border-orange-500" />
               </div>
 
               <button onclick="submitMyLeave()" class="w-full py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-sm font-semibold shadow-md shadow-orange-500/20 transition">
@@ -414,9 +603,61 @@
     let authToken = sessionStorage.getItem('gst_token') || '';
     let currentUser = null;
     let employeesCache = [];
+    let periodsCache = [];
     let portalIdleLimitSec = 900;
+    let portalPolicyCfg = {
+      default_shift_start: '08:30',
+      default_morning_end: '12:00',
+      default_afternoon_start: '13:30',
+      default_shift_end: '17:30',
+      monthly_leave_days: 1.0
+    };
     let portalLastActivity = Date.now();
     let currentLeavePreset = 'full';
+
+    const LABEL_VI = {
+      pending_approval: 'Chờ duyệt',
+      pending_employee_confirm: 'Chờ NV xác nhận',
+      pending_unpaid_confirm: 'Chờ NV chốt tách phép',
+      approved: 'Đã duyệt',
+      rejected: 'Từ chối',
+      cancelled: 'Đã hủy',
+      expired: 'Hết hạn',
+      overridden: 'Đã điều chỉnh',
+      draft: 'Nháp',
+      not_required: 'Không cần chứng từ',
+      pending_doc: 'Chờ bổ sung chứng từ',
+      submitted: 'Đã nộp chứng từ',
+      overdue: 'Quá hạn chứng từ',
+      web_form: 'Biểu mẫu Web',
+      zalo_bot: 'Zalo Bot',
+      manager_on_behalf: 'Tạo đơn hộ',
+      unlinked: 'Chưa liên kết',
+      pending_hr: 'Chờ HR duyệt',
+      active: 'Đang hoạt động',
+      on_leave: 'Đang nghỉ phép',
+      revoked: 'Đã ngắt',
+      resigned: 'Đã nghỉ việc',
+      sufficient: 'Đủ công',
+      approved_leave: 'Nghỉ có phép duyệt',
+      business_trip: 'Công tác',
+      holiday_off: 'Nghỉ lễ hưởng lương',
+      missing_punch: 'Thiếu lượt quét',
+      pending_explanation: 'Chờ giải trình',
+      unexcused_absence: 'Vắng không phép',
+      late_or_early: 'Đi muộn / Về sớm',
+      exceeded_leave_window: 'Ngoài khung phép',
+      conflict: 'Xung đột dữ liệu',
+      open: 'Đang mở',
+      locked: 'Đã khóa sổ',
+      employee: 'Nhân viên',
+      manager: 'Cấp trên',
+      hr: 'Nhân sự',
+      admin: 'Quản trị hệ thống',
+      check_in: 'Giờ vào',
+      check_out: 'Giờ ra',
+    };
+    const viLabel = (code) => LABEL_VI[code] || code || '---';
 
     function showToast(msg) {
       const box = document.getElementById('toast-box');
@@ -432,7 +673,11 @@
 
     fetch('/api/v1/auth/client-config')
       .then(r => r.ok ? r.json() : null)
-      .then(cfg => { if (cfg && cfg.portal_idle_timeout_seconds) portalIdleLimitSec = cfg.portal_idle_timeout_seconds; })
+      .then(cfg => {
+        if (!cfg) return;
+        if (cfg.portal_idle_timeout_seconds) portalIdleLimitSec = cfg.portal_idle_timeout_seconds;
+        portalPolicyCfg = { ...portalPolicyCfg, ...cfg };
+      })
       .catch(() => {});
 
     setInterval(() => {
@@ -490,24 +735,29 @@
       document.getElementById('btn-logout').classList.remove('hidden');
       document.getElementById('user-badge').textContent = `${currentUser.employee_code} — ${currentUser.full_name} (${currentUser.role})`;
 
+      const isAdmin = currentUser.role === 'admin';
       const isHr = ['hr', 'admin'].includes(currentUser.role);
       const isMgr = ['manager', 'hr', 'admin'].includes(currentUser.role);
       const isEmp = currentUser.role === 'employee';
 
+      document.getElementById('nav-hr').textContent = isAdmin ? 'Quản trị Hệ thống' : 'Quản trị HR';
       document.getElementById('nav-hr').classList.toggle('hidden', !isHr);
       document.getElementById('nav-manager').classList.toggle('hidden', !isMgr);
-      document.getElementById('nav-self').classList.toggle('hidden', isHr);
+      document.getElementById('nav-self').classList.remove('hidden');
+      document.getElementById('nav-self').textContent = isMgr ? 'Cá nhân & Nghỉ hộ' : 'Không gian của tôi';
+      document.getElementById('lf-onbehalf-wrap').classList.toggle('hidden', !isMgr);
+      const polBtn = document.getElementById('hr-sub-btn-policies');
+      if (polBtn) polBtn.classList.toggle('hidden', !isAdmin);
 
+      initEmployeeQuickDate();
       if (isHr) {
-        await loadHrCatalogs();
+        await Promise.all([loadHrCatalogs(), loadSelfData(), loadDelegations()]);
         showTab('hr');
         showHrSub('actions');
       } else if (isMgr) {
-        initEmployeeQuickDate();
-        await Promise.all([loadPendingTasks(), loadSelfData()]);
+        await Promise.all([loadPendingTasks(), loadSelfData(), loadDelegations()]);
         showTab('manager');
       } else if (isEmp) {
-        initEmployeeQuickDate();
         await loadSelfData();
         showTab('self');
       }
@@ -523,21 +773,29 @@
           : 'tab-btn px-3.5 py-1.5 rounded-lg text-white/90 hover:text-white font-medium text-xs sm:text-sm transition-all';
         if (b.dataset.tab === 'hr' && (!currentUser || !['hr', 'admin'].includes(currentUser.role))) b.classList.add('hidden');
         if (b.dataset.tab === 'manager' && (!currentUser || !['manager', 'hr', 'admin'].includes(currentUser.role))) b.classList.add('hidden');
-        if (b.dataset.tab === 'self' && currentUser && ['hr', 'admin'].includes(currentUser.role)) b.classList.add('hidden');
       });
       if (name === 'hr' && currentUser && ['hr', 'admin'].includes(currentUser.role)) refreshHrLivePanels();
-      if (name === 'manager' && currentUser && ['manager', 'hr', 'admin'].includes(currentUser.role)) loadPendingTasks();
+      if (name === 'manager' && currentUser && ['manager', 'hr', 'admin'].includes(currentUser.role)) {
+        loadPendingTasks();
+        loadDelegations();
+      }
+      if (name === 'self' && currentUser) loadSelfData();
     }
 
     function showHrSub(sub) {
+      if (sub === 'policies' && (!currentUser || currentUser.role !== 'admin')) sub = 'actions';
       document.querySelectorAll('.hr-sub-panel').forEach(p => p.classList.add('hidden'));
       document.getElementById('hr-sub-' + sub).classList.remove('hidden');
+      const isAdmin = currentUser && currentUser.role === 'admin';
       document.querySelectorAll('.hr-sub-btn').forEach(b => {
         const active = b.dataset.hrSub === sub;
         b.className = active
           ? 'hr-sub-btn px-4 py-2 rounded-xl bg-orange-500 text-white text-xs sm:text-sm font-semibold shadow-sm transition'
           : 'hr-sub-btn px-4 py-2 rounded-xl text-slate-600 hover:bg-orange-50 text-xs sm:text-sm font-medium transition';
+        if (b.dataset.hrSub === 'policies' && !isAdmin) b.classList.add('hidden');
       });
+      if (sub === 'attendance') { loadDashboard(); loadPeriodAdjustments(); }
+      if (sub === 'policies' && isAdmin) { loadPolicies(); loadAdminSetup(); }
     }
 
     function refreshHrLivePanels() {
@@ -571,18 +829,59 @@
       setLeavePreset('full', 1.0);
     }
 
+    function updatePresetButtons() {
+      document.querySelectorAll('.lf-part-btn').forEach(btn => {
+        const active = btn.dataset.part === currentLeavePreset;
+        btn.className = active
+          ? 'lf-part-btn flex-1 py-1.5 rounded-xl bg-orange-500 text-white font-semibold transition'
+          : 'lf-part-btn flex-1 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 font-medium transition';
+      });
+    }
+
     function setLeavePreset(part, days) {
       currentLeavePreset = part;
       const d = document.getElementById('lf-quick-date').value || new Date().toISOString().slice(0, 10);
-      const s = part === 'afternoon' ? '13:30' : '08:00';
-      const e = part === 'morning' ? '12:00' : '17:00';
+      const s = part === 'afternoon' ? portalPolicyCfg.default_afternoon_start : portalPolicyCfg.default_shift_start;
+      const e = part === 'morning' ? portalPolicyCfg.default_morning_end : portalPolicyCfg.default_shift_end;
       document.getElementById('lf-start').value = `${d}T${s}`;
       document.getElementById('lf-end').value = `${d}T${e}`;
       document.getElementById('lf-days').value = days;
+      updatePresetButtons();
     }
 
     function applyQuickShiftPreset() {
-      setLeavePreset(currentLeavePreset, document.getElementById('lf-days').value || 1.0);
+      const p = currentLeavePreset === 'custom_hours' ? 'full' : currentLeavePreset;
+      const d = p === 'full' ? 1.0 : 0.5;
+      setLeavePreset(p, d);
+    }
+
+    function recalcLeaveDays(manual = false) {
+      if (manual) {
+        currentLeavePreset = 'custom_hours';
+        updatePresetButtons();
+      }
+      const sVal = document.getElementById('lf-start').value;
+      const eVal = document.getElementById('lf-end').value;
+      if (!sVal || !eVal) return;
+      const s = new Date(sVal);
+      const e = new Date(eVal);
+      if (isNaN(s.getTime()) || isNaN(e.getTime()) || e <= s) return;
+      let total = 0;
+      const cur = new Date(s.getFullYear(), s.getMonth(), s.getDate());
+      const last = new Date(e.getFullYear(), e.getMonth(), e.getDate());
+      while (cur <= last) {
+        const dow = cur.getDay();
+        if (dow !== 0 && dow !== 6) {
+          const [sh, sm] = (portalPolicyCfg.default_shift_start || '08:30').split(':').map(Number);
+          const [eh, em] = (portalPolicyCfg.default_shift_end || '17:30').split(':').map(Number);
+          const ds = Math.max(s.getTime(), new Date(cur.getFullYear(), cur.getMonth(), cur.getDate(), sh, sm).getTime());
+          const de = Math.min(e.getTime(), new Date(cur.getFullYear(), cur.getMonth(), cur.getDate(), eh, em).getTime());
+          const hrs = (de - ds) / 3600000;
+          if (hrs > 0) total += (hrs <= 4.5 ? 0.5 : 1.0);
+        }
+        cur.setDate(cur.getDate() + 1);
+      }
+      if (total > 0) document.getElementById('lf-days').value = total.toFixed(1);
     }
 
     async function loadMyLogs() {
@@ -594,10 +893,13 @@
       const html = (data.daily_logs || []).map(d => {
         const rec = recByDate[d.work_date];
         const timeStr = new Date(d.first_scan_time).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        const badge = rec ? `${rec.status} (${rec.worked_units} công)` : 'Đã chấm công';
-        return `<div class="p-2.5 border border-orange-100 rounded-xl bg-orange-50/30 flex justify-between items-center">
-          <span>Ngày <b>${d.work_date}</b> · Lần đầu: <b class="font-mono text-orange-700">${timeStr}</b> · ${d.device_name}</span>
-          <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold">${badge}</span>
+        const badge = rec ? `${viLabel(rec.status)} (${rec.worked_units} công)` : 'Đã chấm công';
+        return `<div class="p-2.5 border border-orange-100 rounded-xl bg-orange-50/30 space-y-1">
+          <div class="flex justify-between items-center">
+            <span>Ngày <b>${d.work_date}</b> · Lần đầu: <b class="font-mono text-orange-700">${timeStr}</b> · ${d.device_name}</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold">${badge}</span>
+          </div>
+          ${rec && rec.explanation_text ? `<div class="text-[11px] text-slate-600">${rec.explanation_text}</div>` : ''}
         </div>`;
       }).join('');
       document.getElementById('my-logs').innerHTML = html || '<p class="text-slate-400">Chưa có log chấm công nào.</p>';
@@ -612,10 +914,29 @@
       loadMyLogs();
 
       const st = await stRes.json();
-      document.getElementById('face-status-badge').textContent = st.has_face_registered ? '✅ Đã đăng ký' : '⏳ Chưa đăng ký';
-      document.getElementById('zalo-status-badge').textContent = st.zalo_status;
+      const modeText = st.attendance_mode === 'alternative_pin'
+        ? '🔑 PIN / Cổng nội bộ (Miễn sinh trắc)'
+        : (st.has_face_registered ? '✅ Khuôn mặt đã đăng ký' : '⏳ Chưa đăng ký khuôn mặt');
+      document.getElementById('face-status-badge').textContent = modeText;
+      document.getElementById('btn-revoke-bio').classList.toggle('hidden', !st.has_face_registered);
+      document.getElementById('zalo-status-badge').textContent = viLabel(st.zalo_status);
       document.getElementById('zalo-name-badge').textContent = st.zalo_display_name ? `(${st.zalo_display_name})` : '';
       document.getElementById('change-zalo-box').classList.toggle('hidden', st.zalo_status !== 'active');
+
+      if (currentUser && ['manager', 'hr', 'admin'].includes(currentUser.role)) {
+        if (!employeesCache.length) {
+          const er = await api('/api/v1/hr-setup/employees');
+          if (er.ok) employeesCache = await er.json();
+        }
+        const forEmp = document.getElementById('lf-for-emp');
+        if (forEmp) {
+          const prevEmp = forEmp.value;
+          forEmp.innerHTML = '<option value="">-- Chính tôi --</option>' +
+            employeesCache.filter(e => e.status === 'active' && e.id !== currentUser.id)
+              .map(e => `<option value="${e.id}">${e.employee_code} — ${e.full_name} (${viLabel(e.role)})</option>`).join('');
+          if (prevEmp) forEmp.value = prevEmp;
+        }
+      }
 
       const ltypes = await ltRes.json();
       const lfType = document.getElementById('lf-type');
@@ -634,17 +955,65 @@
       ).join('') || '<p class="text-slate-400">Chưa có quỹ phép tháng này.</p>';
 
       document.getElementById('my-requests').innerHTML = my.requests.map(r => `
-        <div class="p-2.5 border border-orange-100 rounded-xl flex justify-between items-center gap-2">
+        <div class="p-2.5 border border-orange-100 rounded-xl flex flex-wrap justify-between items-center gap-2">
           <div>
             <b>${r.request_code}</b> · ${r.leave_type_name} (${r.total_days}d)
+            ${r.requires_two_level ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-orange-100 text-orange-700 text-[10px]">Duyệt 2 cấp</span>' : ''}
+            ${r.doc_status === 'pending_doc' || r.doc_status === 'overdue' ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px]">${viLabel(r.doc_status)}</span>` : (r.doc_status === 'submitted' ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px]">Đã nộp chứng từ</span>' : '')}
             <div class="text-[11px] text-slate-500 font-mono">${new Date(r.start_at).toLocaleString('vi-VN')} → ${new Date(r.end_at).toLocaleString('vi-VN')}</div>
           </div>
-          <div class="flex items-center gap-1.5">
-            <span class="px-2.5 py-0.5 rounded-full font-medium ${r.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : (r.status === 'rejected' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800')}">${r.status}</span>
-            ${r.status === 'pending_approval' ? `<button onclick="cancelMyLeave('${r.id}')" class="px-2 py-0.5 bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 rounded text-[11px]">Hủy</button>` : ''}
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="px-2.5 py-0.5 rounded-full font-medium ${r.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : (r.status === 'rejected' || r.status === 'cancelled' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800')}">${viLabel(r.status)}</span>
+            ${r.status === 'pending_unpaid_confirm' ? `
+              <button onclick="confirmUnpaidSplit('${r.id}', true)" class="px-2 py-0.5 bg-emerald-600 text-white rounded text-[11px]">Đồng ý tách phép</button>
+              <button onclick="confirmUnpaidSplit('${r.id}', false)" class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded text-[11px]">Từ chối tách</button>
+            ` : ''}
+            ${r.status === 'pending_employee_confirm' ? `
+              <button onclick="confirmOnBehalf('${r.id}', true)" class="px-2 py-0.5 bg-emerald-600 text-white rounded text-[11px]">Xác nhận đơn hộ</button>
+              <button onclick="confirmOnBehalf('${r.id}', false)" class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded text-[11px]">Từ chối đơn hộ</button>
+            ` : ''}
+            ${(r.doc_status === 'pending_doc' || r.doc_status === 'overdue') ? `<button onclick="submitLeaveDoc('${r.id}')" class="px-2 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded text-[11px]">Nộp chứng từ</button>` : ''}
+            ${['pending_approval', 'pending_unpaid_confirm', 'pending_employee_confirm'].includes(r.status) ? `<button onclick="cancelMyLeave('${r.id}')" class="px-2 py-0.5 bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 rounded text-[11px]">Hủy</button>` : ''}
           </div>
         </div>`
       ).join('') || '<p class="text-slate-400">Chưa có đơn nào.</p>';
+    }
+
+    async function confirmUnpaidSplit(reqId, accept) {
+      const res = await api(`/api/v1/leaves/${reqId}/confirm-unpaid-split`, { method: 'POST', body: JSON.stringify({ accept }) });
+      const data = await res.json();
+      showToast(res.ok ? `Đã cập nhật trạng thái: ${viLabel(data.status)}` : (data.detail || 'Thao tác thất bại'));
+      await loadSelfData();
+    }
+
+    async function confirmOnBehalf(reqId, accept) {
+      const res = await api(`/api/v1/leaves/${reqId}/confirm-on-behalf`, { method: 'POST', body: JSON.stringify({ accept }) });
+      const data = await res.json();
+      showToast(res.ok ? `Đã phản hồi đơn tạo hộ: ${viLabel(data.status)}` : (data.detail || 'Thao tác thất bại'));
+      await loadSelfData();
+    }
+
+    async function submitLeaveDoc(reqId) {
+      const ref = prompt('Nhập mã / tên giấy tờ chứng từ bổ sung (VD: GiayRaVien-01):');
+      if (!ref) return;
+      const res = await api(`/api/v1/leaves/${reqId}/document`, { method: 'POST', body: JSON.stringify({ doc_reference: ref }) });
+      if (res.ok) showToast('Đã bổ sung chứng từ.');
+      await loadSelfData();
+    }
+
+    async function revokeMyConsent() {
+      const reason = prompt('Xác nhận rút lại đồng ý dữ liệu khuôn mặt & chuyển chấm công qua cổng nội bộ (Nhập lý do):', 'Chuyển phương thức chấm công thay thế');
+      if (!reason) return;
+      await api('/api/v1/onboarding/consent/revoke', { method: 'POST', body: JSON.stringify({ reason }) });
+      showToast('Đã xóa vector khuôn mặt và chuyển sang chấm công cổng nội bộ.');
+      await loadSelfData();
+    }
+
+    async function altCheckin() {
+      const res = await api('/api/v1/attendance/alternative-checkin', { method: 'POST', body: JSON.stringify({ note: 'Chấm công cổng nội bộ Web Portal' }) });
+      const data = await res.json();
+      if (res.ok) showToast(`✓ Đã ghi nhận chấm công cổng nội bộ cho ${data.employee_name}.`);
+      await loadMyLogs();
     }
 
     async function cancelMyLeave(reqId) {
@@ -664,19 +1033,33 @@
     }
 
     async function submitMyLeave() {
+      const targetEmp = document.getElementById('lf-for-emp')?.value || '';
+      const docRef = document.getElementById('lf-docref')?.value.trim() || '';
+      const payload = {
+        leave_type_code: document.getElementById('lf-type').value,
+        start_at: new Date(document.getElementById('lf-start').value).toISOString(),
+        end_at: new Date(document.getElementById('lf-end').value).toISOString(),
+        day_part: currentLeavePreset || 'full',
+        total_days: document.getElementById('lf-days').value,
+        reason: document.getElementById('lf-reason').value,
+        is_urgent: Boolean(document.getElementById('lf-urgent')?.checked),
+        ...(docRef ? { doc_reference: docRef } : {}),
+        ...(targetEmp ? { employee_id: targetEmp } : {}),
+      };
       const res = await api('/api/v1/leaves', {
         method: 'POST',
-        body: JSON.stringify({
-          leave_type_code: document.getElementById('lf-type').value,
-          start_at: new Date(document.getElementById('lf-start').value).toISOString(),
-          end_at: new Date(document.getElementById('lf-end').value).toISOString(),
-          total_days: document.getElementById('lf-days').value,
-          reason: document.getElementById('lf-reason').value
-        })
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
-      document.getElementById('lf-result').textContent = res.ok ? `✅ Đã tạo ${data.request_code} (${data.status})` : (data.detail || 'Lỗi');
-      if (res.ok) showToast(`Đã gửi đơn ${data.request_code}`);
+      const warn = res.ok && Array.isArray(data.warnings) && data.warnings.length ? ` · ⚠️ ${data.warnings.join('; ')}` : '';
+      document.getElementById('lf-result').textContent = res.ok
+        ? `✅ Đã tạo ${data.request_code} (${viLabel(data.status)})${warn}`
+        : `⚠️ ${data.detail || 'Lỗi'}`;
+      if (res.ok) {
+        showToast(`Đã gửi đơn ${data.request_code}`);
+        document.getElementById('lf-reason').value = '';
+        if (document.getElementById('lf-docref')) document.getElementById('lf-docref').value = '';
+      }
       await loadSelfData();
     }
 
@@ -690,7 +1073,10 @@
           <div class="space-y-0.5">
             <div>
               <b>${t.request_code}</b> — ${t.employee_code} (${t.employee_name}) · <span class="text-orange-700 font-medium">${t.leave_type_name} (${t.total_days}d)</span>
-              <span class="ml-1 px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 text-[11px] font-medium">${t.source || ''}</span>
+              <span class="ml-1 px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 text-[11px] font-medium">${viLabel(t.source)}</span>
+              ${t.requires_two_level ? `<span class="ml-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-semibold">Duyệt 2 cấp (Cấp ${t.step_order || 1})</span>` : ''}
+              ${t.advance_notice_violated ? '<span class="ml-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[11px]">Chưa đủ hạn báo trước</span>' : ''}
+              ${t.escalated_to_hr ? '<span class="ml-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[11px] font-semibold">Khẩn: Quá hạn leo thang HR</span>' : ''}
             </div>
             <div class="text-xs font-mono text-slate-600">${new Date(t.start_at).toLocaleString('vi-VN')} → ${new Date(t.end_at).toLocaleString('vi-VN')}</div>
             <div class="text-xs text-slate-500">Lý do: ${t.reason || '---'}${t.raw_message_text ? ` · Tin Zalo: "${t.raw_message_text}"` : ''}${isHr && t.assigned_to_name ? ` · Người duyệt mặc định: ${t.assigned_to_code} (${t.assigned_to_name})` : ''}</div>
@@ -734,7 +1120,7 @@
             </div>`),
           ...waitConfirm.map(r => `
             <div class="p-3 border border-slate-200 rounded-2xl bg-slate-50/70 flex justify-between items-center gap-3">
-              <div><span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px] font-semibold">${r.status}</span> <b>${r.request_code}</b> — ${r.employee_code} (${r.employee_name}) · ${r.leave_type_name} (${r.total_days}d)</div>
+              <div><span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px] font-semibold">${viLabel(r.status)}</span> <b>${r.request_code}</b> — ${r.employee_code} (${r.employee_name}) · ${r.leave_type_name} (${r.total_days}d)</div>
               <span class="text-xs text-slate-500">Đang chờ nhân viên tự xác nhận trên Web/Zalo</span>
             </div>`),
         ];
@@ -749,10 +1135,57 @@
       badge.classList.toggle('hidden', totalBadge === 0);
     }
 
+    async function loadDelegations() {
+      if (!currentUser || !['manager', 'hr', 'admin'].includes(currentUser.role)) return;
+      if (!employeesCache.length) {
+        const er = await api('/api/v1/hr-setup/employees');
+        if (er.ok) employeesCache = await er.json();
+      }
+      const delSel = document.getElementById('del-delegatee');
+      if (delSel) {
+        const cands = employeesCache.filter(e => e.status === 'active' && e.id !== currentUser.id && ['manager', 'hr', 'admin'].includes(e.role));
+        delSel.innerHTML = cands.map(e => `<option value="${e.id}">${e.employee_code} — ${e.full_name} (${viLabel(e.role)})</option>`).join('') || '<option value="">-- Không có người nhận --</option>';
+      }
+      const dFrom = document.getElementById('del-from');
+      const dTo = document.getElementById('del-to');
+      const today = new Date().toISOString().slice(0, 10);
+      if (dFrom && !dFrom.value) dFrom.value = today;
+      if (dTo && !dTo.value) dTo.value = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+
+      const res = await api('/api/v1/hr-setup/delegations');
+      if (!res.ok) return;
+      const rows = await res.json();
+      document.getElementById('del-list').innerHTML = rows.map(d => `
+        <div class="p-2.5 border border-orange-100 rounded-xl bg-orange-50/30 flex flex-wrap justify-between items-center gap-2">
+          <span><b>${d.delegator_label}</b> → <b>${d.delegatee_label}</b></span>
+          <span class="font-mono text-slate-600">${String(d.valid_from).slice(0, 10)} → ${String(d.valid_to).slice(0, 10)} · <b class="${d.is_active ? 'text-emerald-700' : 'text-slate-400'}">${d.is_active ? 'Đang hiệu lực' : 'Đã tắt'}</b></span>
+        </div>`
+      ).join('') || '<p class="text-slate-400">Chưa có ủy quyền nào.</p>';
+    }
+
+    async function createDelegation() {
+      const delegatee_id = document.getElementById('del-delegatee').value;
+      const f = document.getElementById('del-from').value;
+      const t = document.getElementById('del-to').value;
+      if (!delegatee_id || !f || !t) return showToast('Vui lòng chọn người nhận và thời gian ủy quyền.');
+      const res = await api('/api/v1/hr-setup/delegations', {
+        method: 'POST',
+        body: JSON.stringify({ delegatee_id, valid_from: `${f}T00:00:00Z`, valid_to: `${t}T23:59:59Z` })
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast('⚠️ ' + (data.detail || 'Ủy quyền thất bại'));
+      showToast('✅ Đã kích hoạt ủy quyền duyệt.');
+      await loadDelegations();
+    }
+
     async function actLeave(reqId, approve) {
       const reason = approve ? 'Đồng ý' : prompt('Nhập lý do từ chối:');
       if (!approve && !reason) return;
-      await api(`/api/v1/leaves/${reqId}/act`, { method: 'POST', body: JSON.stringify({ approve, reason }) });
+      const res = await api(`/api/v1/leaves/${reqId}/act`, { method: 'POST', body: JSON.stringify({ approve, reason }) });
+      if (!res.ok) {
+        const err = await res.json();
+        return showToast('⚠️ ' + (err.detail || 'Không thể duyệt đơn'));
+      }
       showToast(approve ? 'Đã duyệt đơn.' : 'Đã từ chối đơn.');
       await loadPendingTasks();
       if (currentUser && ['hr', 'admin'].includes(currentUser.role)) {
@@ -761,17 +1194,25 @@
     }
 
     async function loadHrCatalogs() {
-      const [deptRes, perRes] = await Promise.all([
+      const [deptRes, perRes, shRes] = await Promise.all([
         api('/api/v1/hr-setup/departments'),
         api('/api/v1/hr-setup/payroll-periods'),
+        api('/api/v1/hr-setup/shifts'),
       ]);
       const depts = await deptRes.json();
-      const periods = await perRes.json();
+      periodsCache = await perRes.json();
+      const shifts = await shRes.json();
+      const today = new Date().toISOString().slice(0, 10);
+      const now = new Date();
       document.getElementById('hr-dept').innerHTML = '<option value="">Tất cả phòng ban</option>' + depts.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
       document.getElementById('ne-dept').innerHTML = depts.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
-      document.getElementById('hr-period').innerHTML = periods.map(p => `<option value="${p.period_code}">${p.period_code} (${p.status})</option>`).join('');
-      document.getElementById('hr-date').value = new Date().toISOString().slice(0, 10);
-      await Promise.all([loadPendingZalo(), loadHrEmployees(), loadLiveScans(), loadHrLeaves(), loadPendingTasks(), loadDashboard(), loadStrangers(), loadAuditLogs()]);
+      document.getElementById('hr-period').innerHTML = periodsCache.map(p => `<option value="${p.period_code}">${p.period_code} (${viLabel(p.status)})</option>`).join('');
+      document.getElementById('man-shift').innerHTML = shifts.map(s => `<option value="${s.id}">${s.code} — ${s.name} (${s.start_time.slice(0,5)}-${s.end_time.slice(0,5)})</option>`).join('');
+      document.getElementById('hr-date').value = today;
+      document.getElementById('man-date').value = today;
+      document.getElementById('lb-year').value = now.getFullYear();
+      document.getElementById('lb-month').value = now.getMonth() + 1;
+      await Promise.all([loadPendingZalo(), loadHrEmployees(), loadLiveScans(), loadHrLeaves(), loadPendingTasks(), loadDashboard(), loadPeriodAdjustments(), loadStrangers(), loadComplianceAlerts(), loadAuditLogs()]);
     }
 
     async function loadLiveScans() {
@@ -804,16 +1245,37 @@
           <button onclick="hrApproveEmp('${e.id}', '${e.employee_code}')" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold">Duyệt vào làm</button>
         </div>`).join('');
 
-      const mgrs = employeesCache.filter(e => ['manager', 'hr', 'admin'].includes(e.role));
-      document.getElementById('ne-mgr').innerHTML = '<option value="">-- Quản lý trực tiếp --</option>' + mgrs.map(m => `<option value="${m.id}">${m.employee_code} — ${m.full_name}</option>`).join('');
+      const mgrs = employeesCache
+        .filter(e => ['manager', 'hr', 'admin'].includes(e.role) && e.status === 'active')
+        .sort((a, b) => (a.role === 'manager' ? 0 : 1) - (b.role === 'manager' ? 0 : 1));
+      document.getElementById('ne-mgr').innerHTML = '<option value="">-- Quản lý trực tiếp --</option>' + mgrs.map(m => `<option value="${m.id}">${m.employee_code} — ${m.full_name} (${m.role})</option>`).join('');
+      const mgrOptsForRow = (curMgrId, selfId) => '<option value="">-- Chưa gắn --</option>' + mgrs
+        .filter(m => m.id !== selfId)
+        .map(m => `<option value="${m.id}" ${m.id === curMgrId ? 'selected' : ''}>${m.employee_code} (${m.role})</option>`)
+        .join('');
+      const isAdmin = currentUser && currentUser.role === 'admin';
+      const activeEmpOpts = employeesCache.filter(e => e.status === 'active')
+        .map(e => `<option value="${e.id}">${e.employee_code} — ${e.full_name}</option>`).join('');
+      if (document.getElementById('lb-emp')) document.getElementById('lb-emp').innerHTML = activeEmpOpts;
+      if (document.getElementById('man-emp')) document.getElementById('man-emp').innerHTML = activeEmpOpts;
+
       document.getElementById('hr-emp-body').innerHTML = employeesCache.map(e => `
         <tr class="border-b border-orange-50 hover:bg-orange-50/40">
           <td class="p-2.5 font-mono font-semibold">${e.employee_code}</td>
           <td class="p-2.5">${e.full_name}</td>
-          <td class="p-2.5 text-xs">${e.role}</td>
+          <td class="p-2.5 text-xs">${isAdmin
+            ? `<select onchange="assignEmpRole('${e.id}', this.value)" class="bg-orange-50/60 border border-orange-200 rounded-lg px-2 py-1 text-xs outline-none">
+                ${['employee', 'manager', 'hr', 'admin'].map(r => `<option value="${r}" ${r === e.role ? 'selected' : ''}>${viLabel(r)} (${r})</option>`).join('')}
+              </select>`
+            : viLabel(e.role)}</td>
+          <td class="p-2.5 text-xs">
+            <select onchange="assignEmpManager('${e.id}', this.value)" class="bg-orange-50/60 border border-orange-200 rounded-lg px-2 py-1 text-xs outline-none">
+              ${mgrOptsForRow(e.manager_id, e.id)}
+            </select>
+          </td>
           <td class="p-2.5 text-xs">${e.has_face_registered ? '✅ Đã có' : '⏳ Chưa'}</td>
-          <td class="p-2.5 text-xs">${e.zalo_status}</td>
-          <td class="p-2.5">${e.status === 'pending_hr' ? '<span class="px-2.5 py-0.5 bg-amber-100 text-amber-800 rounded-full text-xs font-medium">Chờ HR duyệt</span>' : `<span class="px-2.5 py-0.5 rounded-full text-xs ${e.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${e.status}</span>`}</td>
+          <td class="p-2.5 text-xs">${viLabel(e.zalo_status)}</td>
+          <td class="p-2.5">${e.status === 'pending_hr' ? '<span class="px-2.5 py-0.5 bg-amber-100 text-amber-800 rounded-full text-xs font-medium">Chờ HR duyệt</span>' : `<span class="px-2.5 py-0.5 rounded-full text-xs ${e.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${viLabel(e.status)}</span>`}</td>
           <td class="p-2.5 space-x-1 whitespace-nowrap">
             ${e.status === 'pending_hr' ? `<button onclick="hrApproveEmp('${e.id}', '${e.employee_code}')" class="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-xs font-medium">Duyệt vào làm</button>` : ''}
             ${e.status !== 'resigned' ? `
@@ -824,6 +1286,29 @@
             ` : '---'}
           </td>
         </tr>`).join('');
+    }
+
+    async function assignEmpRole(empId, role) {
+      const res = await api(`/api/v1/hr-setup/employees/${empId}/role`, {
+        method: 'PUT',
+        body: JSON.stringify({ role })
+      });
+      if (res.ok) {
+        showToast(`Đã cập nhật vai trò tài khoản → ${role}.`);
+        await Promise.all([loadHrEmployees(), loadAuditLogs()]);
+      }
+    }
+
+    async function assignEmpManager(empId, managerId) {
+      const res = await api(`/api/v1/hr-setup/employees/${empId}/manager`, {
+        method: 'PUT',
+        body: JSON.stringify({ manager_id: managerId || null })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        showToast(data.reassigned_tasks ? `Đã đổi quản lý & chuyển ${data.reassigned_tasks} đơn chờ duyệt sang quản lý mới.` : 'Đã cập nhật quản lý trực tiếp.');
+        await Promise.all([loadHrEmployees(), loadPendingTasks(), loadAuditLogs()]);
+      }
     }
 
     async function createNewEmployee() {
@@ -854,9 +1339,11 @@
     }
 
     async function hrApproveEmp(empId, code) {
-      const mgrs = employeesCache.filter(e => ['manager', 'hr', 'admin'].includes(e.role));
-      const defaultMgr = mgrs.length ? mgrs[0].id : null;
-      const days = prompt(`Duyệt nhân viên ${code} vào làm & cấp số ngày phép tháng này:`, '3.0');
+      const preferredMgr = employeesCache.find(e => e.role === 'manager' && e.status === 'active')
+        || employeesCache.find(e => ['hr', 'admin'].includes(e.role) && e.status === 'active');
+      const defaultMgr = preferredMgr ? preferredMgr.id : null;
+      const defQuota = String(portalPolicyCfg.monthly_leave_days ?? 1.0);
+      const days = prompt(`Duyệt nhân viên ${code} vào làm (QL mặc định: ${preferredMgr ? preferredMgr.employee_code : '---'}) & cấp số ngày phép tháng này:`, defQuota);
       if (days === null) return;
       await api(`/api/v1/hr-setup/employees/${empId}/approve`, {
         method: 'POST',
@@ -895,6 +1382,35 @@
       await Promise.all([loadHrEmployees(), loadPendingTasks(), loadAuditLogs()]);
     }
 
+    async function createDepartment() {
+      const code = document.getElementById('dept-code').value.trim();
+      const name = document.getElementById('dept-name').value.trim();
+      if (!code || !name) return showToast('Nhập đủ mã và tên phòng ban.');
+      const res = await api('/api/v1/hr-setup/departments', { method: 'POST', body: JSON.stringify({ code, name }) });
+      const data = await res.json();
+      if (!res.ok) return showToast('⚠️ ' + (data.detail || 'Tạo phòng ban thất bại'));
+      document.getElementById('dept-code').value = '';
+      document.getElementById('dept-name').value = '';
+      showToast(`✅ Đã thêm phòng ban ${data.code} — ${data.name}`);
+      await loadHrCatalogs();
+    }
+
+    async function upsertLeaveBalance() {
+      const employee_id = document.getElementById('lb-emp').value;
+      const leave_type_code = document.getElementById('lb-type').value;
+      const year = Number(document.getElementById('lb-year').value);
+      const month = Number(document.getElementById('lb-month').value);
+      const total_days = document.getElementById('lb-days').value;
+      const res = await api('/api/v1/hr-setup/leave-balances', {
+        method: 'POST',
+        body: JSON.stringify({ employee_id, leave_type_code, year, month, total_days })
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast('⚠️ ' + (data.detail || 'Cập nhật quỹ phép thất bại'));
+      showToast(`✅ Đã cập nhật quỹ ${leave_type_code} tháng ${month}/${year} → khả dụng ${data.available_days} ngày.`);
+      await Promise.all([loadSelfData(), loadAuditLogs()]);
+    }
+
     async function loadPendingZalo() {
       const res = await api('/api/v1/onboarding/zalo-links/pending');
       const rows = await res.json();
@@ -909,7 +1425,7 @@
               NV: <b>${r.employee_code} — ${r.employee_name}</b>
             </div>
             ${r.is_change_request ? `<div class="text-slate-500">Zalo cũ: ${r.current_zalo_display_name || r.current_zalo_user_id} → Zalo mới: <b>${r.zalo_display_name || '(chưa có tên)'}</b></div>`
-              : `<div class="text-slate-600">Zalo: <b>${r.zalo_display_name || '(chưa có tên)'}</b> (${r.zalo_user_id})</div>`}
+              : `<div class="text-slate-600">Zalo: <b>${r.zalo_display_name || '(chưa có tên)'}</b> (${r.zalo_user_id})${r.otp_issued_at ? ` · OTP lúc ${new Date(r.otp_issued_at).toLocaleTimeString('vi-VN')}` : ''}</div>`}
           </div>
           <div class="flex gap-2">
             <button onclick="reviewZalo('${r.id}', true)" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold">Xác nhận</button>
@@ -934,8 +1450,8 @@
           <td class="p-2.5">${r.employee_code} — ${r.employee_name}</td>
           <td class="p-2.5">${r.leave_type_name} (${r.total_days}d)</td>
           <td class="p-2.5 text-xs font-mono">${new Date(r.start_at).toLocaleString('vi-VN')} → ${new Date(r.end_at).toLocaleString('vi-VN')}</td>
-          <td class="p-2.5 text-xs"><span class="px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 font-medium">${r.source}</span> ${r.raw_message_text ? `<span class="text-slate-500">"${r.raw_message_text}"</span>` : ''}</td>
-          <td class="p-2.5"><span class="px-2.5 py-0.5 rounded-full text-xs font-medium ${r.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : (r.status === 'rejected' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800')}">${r.status}</span></td>
+          <td class="p-2.5 text-xs"><span class="px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 font-medium">${viLabel(r.source)}</span> ${r.raw_message_text ? `<span class="text-slate-500">"${r.raw_message_text}"</span>` : ''}</td>
+          <td class="p-2.5"><span class="px-2.5 py-0.5 rounded-full text-xs font-medium ${r.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : (r.status === 'rejected' || r.status === 'cancelled' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800')}">${viLabel(r.status)}</span></td>
           <td class="p-2.5 space-x-1 whitespace-nowrap">
             ${r.status === 'pending_approval' ? `
               <button onclick="hrActLeave('${r.id}', true)" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold">Xác nhận</button>
@@ -945,10 +1461,22 @@
         </tr>`).join('') || '<tr><td colspan="7" class="p-4 text-xs text-slate-400 text-center">Chưa có đơn xin nghỉ nào.</td></tr>';
     }
 
+    async function runOverdueCheck() {
+      const res = await api('/api/v1/leaves/process-overdue', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) return showToast('⚠️ ' + (data.detail || 'Lỗi kiểm tra SLA'));
+      showToast(`⏱ SLA: Nhắc ${data.reminded} · Leo thang HR ${data.escalated} · Quá hạn chứng từ ${data.overdue_docs}.`);
+      await Promise.all([loadHrLeaves(), loadPendingTasks(), loadComplianceAlerts(), loadAuditLogs()]);
+    }
+
     async function hrActLeave(reqId, approve) {
       const reason = approve ? 'HR xác nhận đơn' : prompt('Nhập lý do từ chối:');
       if (!approve && !reason) return;
-      await api(`/api/v1/leaves/${reqId}/act`, { method: 'POST', body: JSON.stringify({ approve, reason }) });
+      const res = await api(`/api/v1/leaves/${reqId}/act`, { method: 'POST', body: JSON.stringify({ approve, reason }) });
+      if (!res.ok) {
+        const err = await res.json();
+        return showToast('⚠️ ' + (err.detail || 'Không thể xử lý đơn'));
+      }
       showToast(approve ? 'Đã xác nhận đơn nghỉ.' : 'Đã từ chối đơn nghỉ.');
       await Promise.all([loadHrLeaves(), loadPendingTasks(), loadAuditLogs()]);
     }
@@ -963,19 +1491,82 @@
       const res = await api('/api/v1/reconciliation/dashboard?' + p.toString());
       const rows = await res.json();
       document.getElementById('hr-table-body').innerHTML = rows.map(r => `
-        <tr class="border-b border-orange-50 hover:bg-orange-50/40"><td class="p-2.5 font-mono">${r.employee_code}</td><td class="p-2.5">${r.full_name}</td><td class="p-2.5">${r.work_date}</td><td class="p-2.5"><span class="px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 text-xs font-medium">${r.status}</span></td><td class="p-2.5">${r.worked_units}</td><td class="p-2.5">${r.late_minutes}p / ${r.early_leave_minutes}p</td></tr>`
-      ).join('') || '<tr><td colspan="6" class="p-4 text-xs text-slate-400 text-center">Chưa có dữ liệu đối chiếu.</td></tr>';
+        <tr class="border-b border-orange-50 hover:bg-orange-50/40"><td class="p-2.5 font-mono">${r.employee_code}</td><td class="p-2.5">${r.full_name}</td><td class="p-2.5">${r.work_date}</td><td class="p-2.5"><span class="px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 text-xs font-medium">${viLabel(r.status)}</span></td><td class="p-2.5">${r.worked_units}</td><td class="p-2.5">${r.late_minutes}p / ${r.early_leave_minutes}p</td><td class="p-2.5 text-xs text-slate-600">${r.explanation_text || '---'}</td></tr>`
+      ).join('') || '<tr><td colspan="7" class="p-4 text-xs text-slate-400 text-center">Chưa có dữ liệu đối chiếu.</td></tr>';
     }
 
     async function runReconcileAll() {
       const d = document.getElementById('hr-date').value;
-      for (const e of employeesCache) {
-        if (e.status === 'active') {
-          await api('/api/v1/reconciliation/shift', { method: 'POST', body: JSON.stringify({ employee_id: e.id, work_date: d }) });
-        }
+      const res = await api('/api/v1/reconciliation/reconcile-date', { method: 'POST', body: JSON.stringify({ work_date: d }) });
+      const data = await res.json();
+      if (!res.ok) return showToast('⚠️ ' + (data.detail || 'Đối chiếu thất bại'));
+      showToast(`Đã đối chiếu ngày ${d} cho ${data.reconciled_count} nhân sự.`);
+      await Promise.all([loadDashboard(), loadComplianceAlerts(), loadPeriodAdjustments()]);
+    }
+
+    async function lockSelectedPeriod() {
+      const code = document.getElementById('hr-period').value;
+      const p = periodsCache.find(x => x.period_code === code);
+      if (!p) return showToast('Chọn kỳ công trước khi khóa sổ.');
+      if (p.status === 'locked') return showToast(`Kỳ ${code} đã khóa sổ.`);
+      if (!confirm(`Xác nhận KHÓA SỔ kỳ công ${code}? Mọi sửa công sau thời điểm này sẽ ghi thành bút toán điều chỉnh sang kỳ sau.`)) return;
+      const res = await api(`/api/v1/reconciliation/periods/${p.id}/lock`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) return showToast('⚠️ ' + (data.detail || 'Khóa kỳ thất bại'));
+      showToast(`🔒 Đã khóa sổ kỳ công ${code}.`);
+      await Promise.all([loadHrCatalogs(), loadAuditLogs()]);
+    }
+
+    async function createPayrollPeriod() {
+      const period_code = document.getElementById('pp-code').value.trim();
+      const start_date = document.getElementById('pp-start').value;
+      const end_date = document.getElementById('pp-end').value;
+      if (!period_code || !start_date || !end_date) return showToast('Nhập đủ mã kỳ, ngày đầu và ngày cuối.');
+      const res = await api('/api/v1/hr-setup/payroll-periods', {
+        method: 'POST',
+        body: JSON.stringify({ period_code, start_date, end_date })
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast('⚠️ ' + (data.detail || 'Tạo kỳ công thất bại'));
+      document.getElementById('pp-code').value = '';
+      showToast(`✅ Đã tạo kỳ công ${data.period_code}.`);
+      await loadHrCatalogs();
+    }
+
+    async function submitManualPunch() {
+      const employee_id = document.getElementById('man-emp').value;
+      const work_date = document.getElementById('man-date').value;
+      const shift_id = document.getElementById('man-shift').value;
+      const punch_type = document.getElementById('man-type').value;
+      const timeVal = document.getElementById('man-time').value;
+      const reason = document.getElementById('man-reason').value.trim();
+      if (!employee_id || !work_date || !shift_id || !timeVal || !reason) {
+        return showToast('Vui lòng nhập đủ nhân viên, ngày, ca, giờ và lý do bổ sung công.');
       }
-      showToast(`Đã chạy đối chiếu ngày ${d}.`);
-      await loadDashboard();
+      const adjusted_time = new Date(`${work_date}T${timeVal}:00`).toISOString();
+      const res = await api('/api/v1/attendance/manual', {
+        method: 'POST',
+        body: JSON.stringify({ employee_id, work_date, shift_id, punch_type, adjusted_time, reason })
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast('⚠️ ' + (data.detail || 'Bổ sung công thất bại'));
+      document.getElementById('man-reason').value = '';
+      showToast(`✅ Đã bổ sung công tay (${viLabel(punch_type)}) & chạy lại đối chiếu.`);
+      await Promise.all([loadDashboard(), loadPeriodAdjustments(), loadAuditLogs()]);
+    }
+
+    async function loadPeriodAdjustments() {
+      const box = document.getElementById('hr-adjustments-list');
+      if (!box) return;
+      const res = await api('/api/v1/reconciliation/adjustments');
+      if (!res.ok) return;
+      const rows = await res.json();
+      box.innerHTML = rows.map(r => `
+        <div class="p-2.5 border border-orange-100 rounded-xl bg-orange-50/30 flex flex-wrap justify-between items-center gap-2">
+          <span><b>${r.employee_label}</b> · Kỳ khóa <b>${r.source_period || '---'}</b> → Kỳ nhận <b>${r.target_period || 'Kế tiếp'}</b></span>
+          <span class="text-slate-600">${r.reason} (<b>${r.delta_work_units}</b> công)</span>
+        </div>`
+      ).join('') || '<p class="text-slate-400">Chưa có bút toán điều chỉnh sau chốt kỳ.</p>';
     }
 
     async function downloadCsv() {
@@ -989,12 +1580,67 @@
       a.click();
     }
 
-    async function loadStrangers() {
+    let lastAlertsSig = '';
+    const alertBlobCache = {};
+
+    async function loadAlertThumb(alertId) {
+      const img = document.getElementById('ev-img-' + alertId);
+      if (!img) return;
+      if (alertBlobCache[alertId]) { img.src = alertBlobCache[alertId]; return; }
+      const res = await api(`/api/v1/reconciliation/stranger-alerts/${alertId}/snapshot`);
+      if (!res.ok) return;
+      const url = URL.createObjectURL(await res.blob());
+      alertBlobCache[alertId] = url;
+      img.src = url;
+    }
+
+    async function loadStrangers(force = false) {
       const res = await api('/api/v1/reconciliation/stranger-alerts');
       const rows = await res.json();
-      document.getElementById('stranger-list').innerHTML = rows.map(r =>
-        `<div class="p-2 border border-orange-100 rounded-xl bg-orange-50/30">${new Date(r.captured_at).toLocaleString('vi-VN')} · <b class="text-rose-600">${r.reason}</b></div>`
-      ).join('') || '<p class="text-slate-400">Không có cảnh báo.</p>';
+      const sig = rows.map(r => `${r.id}:${r.resolved_status || ''}`).join('|');
+      if (!force && sig === lastAlertsSig) return;
+      lastAlertsSig = sig;
+
+      const empOpts = employeesCache
+        .filter(e => e.status === 'active')
+        .map(e => `<option value="${e.id}">${e.employee_code} — ${e.full_name}</option>`)
+        .join('');
+
+      document.getElementById('stranger-list').innerHTML = rows.slice(0, 15).map(r => {
+        const badge = r.resolved_status === 'accepted'
+          ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold">Đã chấp nhận công</span>'
+          : (r.resolved_status === 'dismissed'
+            ? '<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">Đã bỏ qua</span>'
+            : '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">Chờ xác minh</span>');
+        return `
+          <div class="p-3 border border-orange-100 rounded-2xl bg-orange-50/30 flex gap-3 items-start">
+            ${r.has_snapshot ? `<img id="ev-img-${r.id}" alt="Evidence" class="w-16 h-12 object-cover rounded-xl bg-slate-200 shrink-0 border border-orange-100" />` : ''}
+            <div class="flex-1 space-y-1.5">
+              <div class="flex flex-wrap justify-between items-center gap-1">
+                <span>${new Date(r.captured_at).toLocaleString('vi-VN')} · <b class="text-rose-600">${r.reason}</b></span>
+                ${badge}
+              </div>
+              ${!r.resolved_status ? `
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <select id="ev-emp-${r.id}" class="bg-white border border-orange-200 rounded-lg px-2 py-1 text-[11px] outline-none">${empOpts}</select>
+                  <button onclick="resolveAlert('${r.id}', 'accept')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-semibold">✓ Chấp nhận công</button>
+                  <button onclick="resolveAlert('${r.id}', 'dismiss')" class="px-2.5 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-[11px]">Bỏ qua</button>
+                </div>` : (r.resolution_note ? `<div class="text-[11px] text-slate-500">${r.resolution_note}</div>` : '')}
+            </div>
+          </div>`;
+      }).join('') || '<p class="text-slate-400">Không có cảnh báo.</p>';
+
+      rows.slice(0, 15).forEach(r => { if (r.has_snapshot) loadAlertThumb(r.id); });
+    }
+
+    async function resolveAlert(alertId, action) {
+      const empId = action === 'accept' ? document.getElementById('ev-emp-' + alertId)?.value : null;
+      await api(`/api/v1/reconciliation/stranger-alerts/${alertId}/resolve`, {
+        method: 'POST',
+        body: JSON.stringify({ action, employee_id: empId, punch_type: 'check_in' })
+      });
+      showToast(action === 'accept' ? 'Đã ghi nhận công hợp lệ từ hàng chờ bằng chứng.' : 'Đã đóng cảnh báo.');
+      await Promise.all([loadStrangers(true), loadDashboard(), loadAuditLogs()]);
     }
 
     async function loadAuditLogs() {
@@ -1003,6 +1649,175 @@
       document.getElementById('audit-list').innerHTML = rows.map(r =>
         `<div class="p-2 border border-orange-50 rounded-xl bg-slate-50/70">[${new Date(r.created_at).toLocaleTimeString('vi-VN')}] ${r.actor_type} · <b class="text-orange-700">${r.action}</b> (${r.entity_type})</div>`
       ).join('');
+    }
+
+    async function loadComplianceAlerts() {
+      const res = await api('/api/v1/reconciliation/compliance-alerts');
+      if (!res.ok) return;
+      const data = await res.json();
+      const cards = [];
+      cards.push(`<div class="p-3 rounded-2xl bg-amber-50/60 border border-amber-200"><div class="font-bold text-amber-800 mb-1">BHXH (>= ${data.thresholds.bhxh_reduction_days} ngày UL/SL)</div>${
+        data.bhxh_alerts.map(a => `<div>• <b>${a.employee_code}</b> — ${a.full_name}: ${a.days_in_month} ngày</div>`).join('') || '<span class="text-slate-500">Chưa có trường hợp vượt ngưỡng.</span>'
+      }</div>`);
+      cards.push(`<div class="p-3 rounded-2xl bg-rose-50/60 border border-rose-200"><div class="font-bold text-rose-800 mb-1">Vắng không phép (Điều 36 / 125 BLLĐ)</div>${
+        data.discipline_alerts.map(a => `<div>• <b>${a.employee_code}</b>: ${a.reasons.join('; ')}</div>`).join('') || '<span class="text-slate-500">Không có vi phạm vượt ngưỡng.</span>'
+      }</div>`);
+      cards.push(`<div class="p-3 rounded-2xl bg-orange-50/60 border border-orange-200"><div class="font-bold text-orange-800 mb-1">Đơn chờ / quá hạn chứng từ (SL/PR)</div>${
+        data.doc_alerts.map(a => `<div>• <b>${a.request_code}</b> (${a.employee_code}): ${viLabel(a.doc_status)}</div>`).join('') || '<span class="text-slate-500">Đủ chứng từ.</span>'
+      }</div>`);
+      cards.push(`<div class="p-3 rounded-2xl bg-slate-50 border border-slate-200"><div class="font-bold text-slate-800 mb-1">Xóa sinh trắc học sau nghỉ việc (72h)</div>${
+        data.stale_biometric_alerts.map(a => `<div>• <b>${a.employee_code}</b> (nghỉ ${a.resigned_at})</div>`).join('') || '<span class="text-slate-500">Tuân thủ sạch 100%.</span>'
+      }</div>`);
+      document.getElementById('compliance-alerts-box').innerHTML = cards.join('');
+    }
+
+    let policiesCache = [];
+    async function loadPolicies() {
+      const res = await api('/api/v1/hr-setup/policies');
+      if (!res.ok) return;
+      policiesCache = await res.json();
+      const grouped = {};
+      policiesCache.forEach(p => { (grouped[p.group_name] = grouped[p.group_name] || []).push(p); });
+      document.getElementById('policy-form-container').innerHTML = Object.entries(grouped).map(([grp, items]) => `
+        <div class="p-4 rounded-2xl border border-orange-100 bg-orange-50/20 space-y-2.5">
+          <div class="font-bold text-orange-700 text-sm">${grp}</div>
+          <div class="grid md:grid-cols-2 gap-3">
+            ${items.map(p => {
+              const ctrl = p.value_type === 'bool'
+                ? `<input id="pol-${p.key}" type="checkbox" ${p.value ? 'checked' : ''} class="w-4 h-4 accent-orange-500" />`
+                : (p.value_type === 'time'
+                  ? `<input id="pol-${p.key}" type="text" placeholder="HH:MM" value="${p.value}" class="w-24 bg-white border border-orange-200 rounded-lg px-2.5 py-1 text-center font-mono" />`
+                  : `<input id="pol-${p.key}" type="${p.value_type === 'int' || p.value_type === 'float' ? 'number' : 'text'}" step="${p.value_type === 'float' ? '0.01' : '1'}" value="${p.value}" class="w-28 bg-white border border-orange-200 rounded-lg px-2 py-1 text-right font-mono" />`);
+              return `<div class="flex items-center justify-between gap-2 bg-white p-2.5 rounded-xl border border-orange-100">
+                <div><div class="font-medium text-slate-800">${p.label}</div><div class="text-[10px] text-slate-400 font-mono">${p.key}${p.unit ? ` (${p.unit})` : ''}</div></div>
+                ${ctrl}
+              </div>`;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function savePolicies() {
+      const updates = {};
+      policiesCache.forEach(p => {
+        const el = document.getElementById('pol-' + p.key);
+        if (!el) return;
+        updates[p.key] = p.value_type === 'bool' ? el.checked : el.value;
+      });
+      const res = await api('/api/v1/hr-setup/policies', { method: 'PUT', body: JSON.stringify({ updates, reason: 'Cập nhật Quy chế trên Portal' }) });
+      if (!res.ok) {
+        const err = await res.json();
+        showToast('⚠️ ' + (err.detail || 'Lưu thất bại'));
+        return;
+      }
+      showToast('✅ Đã lưu tham số Quy chế động & cập nhật hệ thống.');
+      const cfgRes = await fetch('/api/v1/auth/client-config');
+      if (cfgRes.ok) portalPolicyCfg = { ...portalPolicyCfg, ...(await cfgRes.json()) };
+      await Promise.all([loadPolicies(), loadComplianceAlerts(), loadAuditLogs()]);
+    }
+
+    async function loadAdminSetup() {
+      if (!currentUser || currentUser.role !== 'admin') return;
+      const [shRes, holRes, devRes, chRes] = await Promise.all([
+        api('/api/v1/hr-setup/shifts'),
+        api('/api/v1/hr-setup/holidays'),
+        api('/api/v1/attendance/devices'),
+        api('/api/v1/hr-setup/approval-chains'),
+      ]);
+      if (shRes.ok) {
+        const shifts = await shRes.json();
+        document.getElementById('adm-shifts-list').innerHTML = shifts.map(s =>
+          `<div class="p-2 rounded-xl bg-orange-50/40 border border-orange-100 flex justify-between"><b>${s.code} — ${s.name}</b><span class="font-mono">${s.start_time.slice(0,5)} → ${s.end_time.slice(0,5)}</span></div>`
+        ).join('') || '<p class="text-slate-400">Chưa có ca làm việc.</p>';
+      }
+      if (holRes.ok) {
+        const hols = await holRes.json();
+        document.getElementById('adm-holidays-list').innerHTML = hols.map(h =>
+          `<div class="p-2 rounded-xl bg-orange-50/40 border border-orange-100 flex justify-between"><b>${h.holiday_date}</b><span>${h.name}</span></div>`
+        ).join('') || '<p class="text-slate-400">Chưa cấu hình ngày lễ.</p>';
+      }
+      if (devRes.ok) {
+        const devs = await devRes.json();
+        document.getElementById('adm-devices-list').innerHTML = devs.map(d =>
+          `<div class="p-2 rounded-xl bg-orange-50/40 border border-orange-100 flex justify-between"><b>${d.device_code} — ${d.name}</b><span class="text-slate-500">${d.location || 'Cổng công ty'}</span></div>`
+        ).join('') || '<p class="text-slate-400">Chưa có Kiosk nào.</p>';
+      }
+      const deptSel = document.getElementById('ch-dept');
+      if (deptSel) {
+        const dRes = await api('/api/v1/hr-setup/departments');
+        if (dRes.ok) {
+          const depts = await dRes.json();
+          deptSel.innerHTML = '<option value="">-- Tất cả phòng --</option>' + depts.map(d => `<option value="${d.id}">${d.code} — ${d.name}</option>`).join('');
+        }
+      }
+      const appSel = document.getElementById('ch-approver');
+      if (appSel) {
+        const supvs = employeesCache.filter(e => e.status === 'active' && ['manager', 'hr', 'admin'].includes(e.role));
+        appSel.innerHTML = supvs.map(e => `<option value="${e.id}">${e.employee_code} — ${e.full_name} (${viLabel(e.role)})</option>`).join('');
+      }
+      if (chRes.ok) {
+        const chains = await chRes.json();
+        document.getElementById('adm-chains-list').innerHTML = chains.map(c =>
+          `<div class="p-2 rounded-xl bg-orange-50/40 border border-orange-100 flex justify-between"><b>Bước ${c.step_order} · ${c.approver_label || '---'}</b><span>${c.department_code || c.employee_label || 'Toàn công ty'}</span></div>`
+        ).join('') || '<p class="text-slate-400">Chưa có chuỗi duyệt tùy chỉnh.</p>';
+      }
+    }
+
+    async function createAdminShift() {
+      const code = document.getElementById('sh-code').value.trim();
+      const name = document.getElementById('sh-name').value.trim();
+      const start_time = document.getElementById('sh-start').value + ':00';
+      const end_time = document.getElementById('sh-end').value + ':00';
+      if (!code || !name) return showToast('Nhập mã ca và tên ca.');
+      const res = await api('/api/v1/hr-setup/shifts', { method: 'POST', body: JSON.stringify({ code, name, start_time, end_time }) });
+      const data = await res.json();
+      if (!res.ok) return showToast('⚠️ ' + (data.detail || 'Tạo ca thất bại'));
+      document.getElementById('sh-code').value = '';
+      document.getElementById('sh-name').value = '';
+      showToast(`✅ Đã thêm ca ${data.code}`);
+      await Promise.all([loadAdminSetup(), loadHrCatalogs()]);
+    }
+
+    async function createAdminHoliday() {
+      const holiday_date = document.getElementById('hol-date').value;
+      const name = document.getElementById('hol-name').value.trim();
+      if (!holiday_date || !name) return showToast('Chọn ngày lễ và nhập tên ngày lễ.');
+      const res = await api('/api/v1/hr-setup/holidays', { method: 'POST', body: JSON.stringify({ holiday_date, name, is_paid: true }) });
+      const data = await res.json();
+      if (!res.ok) return showToast('⚠️ ' + (data.detail || 'Tạo ngày lễ thất bại'));
+      document.getElementById('hol-name').value = '';
+      showToast(`✅ Đã thêm ngày lễ ${data.holiday_date}`);
+      await loadAdminSetup();
+    }
+
+    async function createAdminDevice() {
+      const device_code = document.getElementById('dev-code').value.trim();
+      const name = document.getElementById('dev-name').value.trim();
+      const location = document.getElementById('dev-loc').value.trim() || null;
+      if (!device_code || !name) return showToast('Nhập mã Kiosk và tên hiển thị.');
+      const res = await api('/api/v1/hr-setup/devices', { method: 'POST', body: JSON.stringify({ device_code, name, location }) });
+      const data = await res.json();
+      if (!res.ok) return showToast('⚠️ ' + (data.detail || 'Tạo Kiosk thất bại'));
+      document.getElementById('dev-code').value = '';
+      document.getElementById('dev-name').value = '';
+      showToast(`✅ Đã thêm Kiosk ${data.device_code}`);
+      await loadAdminSetup();
+    }
+
+    async function createAdminChain() {
+      const department_id = document.getElementById('ch-dept').value || null;
+      const approver_id = document.getElementById('ch-approver').value;
+      const step_order = Number(document.getElementById('ch-step').value || 1);
+      if (!approver_id) return showToast('Chọn người duyệt cho chuỗi.');
+      const res = await api('/api/v1/hr-setup/approval-chains', {
+        method: 'POST',
+        body: JSON.stringify({ department_id, step_order, approver_id })
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast('⚠️ ' + (data.detail || 'Tạo chuỗi duyệt thất bại'));
+      showToast(`✅ Đã thêm bước duyệt #${data.step_order}`);
+      await loadAdminSetup();
     }
 
     bootSession();

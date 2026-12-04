@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     """Cấu hình hệ thống chấm công thông minh, CV thật, Gemini AI thật & Zalo Bot thật."""
 
     app_name: str = "GST Smart Attendance"
+    app_env: str = "dev"
     database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/gst_attendance"
     auth_secret_key: str = ""
     auth_token_expire_minutes: int = 480
@@ -21,12 +22,14 @@ class Settings(BaseSettings):
     explanation_deadline_hours: int = 24
     approval_sla_work_hours: int = 8
     max_approval_reminders: int = 2
-    monthly_leave_days: Decimal = Decimal("3.00")
+    monthly_leave_days: Decimal = Decimal("1.00")
+    allow_leave_carryover: bool = True
 
     # CV thật
     face_encryption_key: str = ""
     cv_models_dir: str = "models_cv"
     face_match_threshold: float = 0.40
+    face_margin_threshold: float = 0.08
     liveness_threshold: float = 0.55
     stranger_snapshot_dir: str = "storage/strangers"
 
